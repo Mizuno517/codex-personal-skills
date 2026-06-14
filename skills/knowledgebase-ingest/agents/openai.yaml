@@ -1,0 +1,7 @@
+interface:
+  display_name: "KnowledgeBase Ingest"
+  short_description: "Raw sources into linked Obsidian wiki pages"
+  default_prompt: "Use $knowledgebase-ingest to ingest new KnowledgeBase raw sources into linked wiki pages."
+
+policy:
+  allow_implicit_invocation: true
