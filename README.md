@@ -6,6 +6,7 @@
 
 このリポジトリでは、`~/.codex/skills` 配下のうち個人作成の skill だけを `skills/` に配置します。
 
+- `skills/create-csa-mistake-notes`
 - `skills/knowledgebase-ingest`
 - `skills/markdown-to-pptx`
 - `skills/monthly-retrospective-from-dailynote`
@@ -54,6 +55,7 @@ git pull --ff-only origin main
 現在、このリポジトリからコピーされる対象は以下です。
 
 ```text
+create-csa-mistake-notes
 knowledgebase-ingest
 markdown-to-pptx
 monthly-retrospective-from-dailynote

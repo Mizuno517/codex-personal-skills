@@ -5,6 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
 
 skills=(
+  create-csa-mistake-notes
   knowledgebase-ingest
   markdown-to-pptx
   monthly-retrospective-from-dailynote
