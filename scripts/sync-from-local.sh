@@ -6,9 +6,15 @@ skills_dir="${CODEX_HOME:-$HOME/.codex}/skills"
 
 skills=(
   create-csa-mistake-notes
+  grilling
+  hatch-pet
+  i-have-adhd
+  json-canvas
   knowledgebase-ingest
   markdown-to-pptx
   monthly-retrospective-from-dailynote
+  obsidian-bases
+  obsidian-markdown
   weekly-retrospective-from-dailynote
 )
 

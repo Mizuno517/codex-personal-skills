@@ -1,15 +1,21 @@
 # Codex Personal Skills
 
-個人で作成した Codex skills を GitHub で管理するためのリポジトリです。
+個人で管理するカスタム Codex skills を GitHub で管理するためのリポジトリです。
 
 ## 管理対象
 
-このリポジトリでは、`~/.codex/skills` 配下のうち個人作成の skill だけを `skills/` に配置します。
+このリポジトリでは、`~/.codex/skills` 配下のうちカスタム skill だけを `skills/` に配置します。
 
 - `skills/create-csa-mistake-notes`
+- `skills/grilling`
+- `skills/hatch-pet`
+- `skills/i-have-adhd`
+- `skills/json-canvas`
 - `skills/knowledgebase-ingest`
 - `skills/markdown-to-pptx`
 - `skills/monthly-retrospective-from-dailynote`
+- `skills/obsidian-bases`
+- `skills/obsidian-markdown`
 - `skills/weekly-retrospective-from-dailynote`
 
 `~/.codex/skills/.system` や `codex-primary-runtime` など、Codex 側が管理するものは含めません。
@@ -56,9 +62,15 @@ git pull --ff-only origin main
 
 ```text
 create-csa-mistake-notes
+grilling
+hatch-pet
+i-have-adhd
+json-canvas
 knowledgebase-ingest
 markdown-to-pptx
 monthly-retrospective-from-dailynote
+obsidian-bases
+obsidian-markdown
 weekly-retrospective-from-dailynote
 ```
 

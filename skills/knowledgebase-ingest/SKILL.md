@@ -39,7 +39,7 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 1. `OPERATIONS.md` を読む。
 2. git status を確認し、編集前に専用の Ingest ブランチを作成する。
 3. `KnowledgeBase/raw` を確認し、未処理の素材、または最後の wiki/log 記録以降に更新された可能性がある素材を特定する。
-4. `KnowledgeBase/wiki` の関連する既存ページを確認する。特に `index.md`、`log.md`、およびタイトル・タグ・出典・概念が重なるページを確認する。
+4. `KnowledgeBase/wiki` の関連する既存ページを確認する。特に `index.md`、`log.md`、およびタイトル・タグ・出典・概念が重なるページを確認する。新規ページを作る場合は、代表的な既存ページを1件読み、現在の見出し・callout・リンク形式に合わせる。
 5. 選定した素材を wiki に取り込む。
    - 1ページ1トピックに分ける。
    - 既に同じトピックが存在する場合は、新規作成よりも既存ページの更新・統合を優先する。
@@ -47,7 +47,7 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
    - 必要に応じて、双方向または文脈上有用な `[[WikiLink]]` を追加する。
 6. 新規作成または大きく変更したページが見つけやすくなるように、`wiki/index.md` を更新する。
 7. `wiki/log.md` に、処理日時、対象素材、作成・更新したページ、判断に迷った点や重要な判断を追記する。
-8. 変更ファイルについて、明らかなMarkdown崩れ、frontmatter不足、意図しない上書きがないかを簡単に検証する。
+8. 変更ファイルについて、明らかなMarkdown崩れ、frontmatter不足、見出し構造、callout、内部リンク、意図しない上書きがないかを検証する。対象ファイルに `git diff --check -- <files>` を実行する。
 9. Ingest 変更を commit し、ブランチを push して Pull Request を作成する。
 
 ## ページルール
@@ -71,17 +71,37 @@ status: draft
 新規ページでは `created` を設定する。既存ページを更新する場合は、元の `created` を保持する。  
 実質的な変更を行った場合は、`updated` を現在日付に更新する。
 
-推奨する本文セクション:
+本文は、現在の `KnowledgeBase/wiki` の統一形式に合わせる。標準構成は次のとおり。
 
 ```md
-## Summary
-## Key Points
-## Details
-## Related
-## Sources
+# Page Title
+
+> [!abstract] 要約
+> このページの結論と位置づけを、単独で意味が通る短い文章で記載する。
+
+## 要点
+
+- 重要なポイント
+
+## 詳細
+
+背景、根拠、具体例、注意点を記載する。
+
+## 関連ノート
+
+- [[Related Page]]
+
+## 出典
+
+- [[raw/Source Page]]
 ```
 
-すべてのセクションが必須ではない。ノートを再利用可能に保つために、最小限で十分な構成を選ぶ。
+- H1 は frontmatter の `title` と一致させる。
+- 要約は `> [!abstract] 要約` callout にし、本文の各行にも `>` を付ける。
+- `要点`、`詳細`、`関連ノート`、`出典` の順序を基本とする。
+- 内容がないセクションは無理に作らない。ただし、要約、関連ノート、出典は再利用性と追跡可能性のため可能な限り維持する。
+- 既存ページを更新するときは、そのページのH1、callout、日本語見出しを英語見出しへ戻さない。
+- `index.md` と `log.md` では、既存の日本語見出しと構造を維持する。
 
 ## Ingest ポリシー
 
@@ -92,7 +112,7 @@ status: draft
 - 重複ページを作らない。既存の適切なページがある場合は、そこへ統合または追記する。
 - タイトルは短く、検索しやすく、トピック指向にする。
 - Obsidian の wiki link は `[[Page Title]]` 形式を使う。
-- 出典を意識したノートにする。frontmatter と `## Sources` に、元ファイル名・URL・参照元ページを残す。
+- 出典を意識したノートにする。frontmatter と `## 出典` に、元ファイル名・URL・参照元ページを残す。
 
 ## 変更時の安全ルール
 

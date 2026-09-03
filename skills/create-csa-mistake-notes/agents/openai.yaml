@@ -1,4 +1,4 @@
 interface:
   display_name: "CSA間違いノート作成"
-  short_description: "CSA模擬試験PDFを分析しObsidian弱点ノートへ変換"
-  default_prompt: "$create-csa-mistake-notes を使って、添付したCSA模擬試験PDFからObsidian用の間違いノートを作成してください。"
+  short_description: "CSA模擬試験PDFから索引と設問別の弱点ノートを作成"
+  default_prompt: "$create-csa-mistake-notes を使って、添付したCSA模擬試験PDFから索引形式の間違いノートと設問別詳細ノートを作成してください。"
