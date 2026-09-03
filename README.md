@@ -96,6 +96,43 @@ diff -qr skills ~/.codex/skills \
 
 ## ローカルから取り込み
 
+### 別プロジェクトから1コマンドでcommit・push
+
+`~/.codex/skills` のスキルを変更した後、どのディレクトリからでも次を実行できます。
+
+```sh
+/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
+```
+
+コミットメッセージも指定できます。
+
+```sh
+/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh "Update weekly retrospective skill"
+```
+
+このリポジトリの `main` と `origin/main` が一致することを確認し、管理対象のスキルを同期、変更があればcommit・pushします。`CODEX_HOME` が設定されている場合は、その配下の `skills` が同期元になります。変更がなければcommitは作りません。
+
+別プロジェクトのCodexでも、次のように依頼できます。
+
+```text
+スキルの変更を反映するため、以下を実行してcommit・pushして。
+/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
+```
+
+短く呼び出したい場合は、`~/.zshrc` に次のaliasを追加してください。
+
+```sh
+alias push-skills='/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh'
+```
+
+設定を読み込むと、`push-skills` または `push-skills "変更内容"` で実行できます。
+
+未コミットの変更がある場合やリモートとの差分がある場合は停止します。このリポジトリで差分を確認・解消してから再実行してください。pushだけ失敗した場合はcommitが残るため、原因を解消してこのリポジトリで `git push origin main` を実行します。
+
+新しいスキルを管理対象に加える場合は、先に `scripts/sync-from-local.sh` の `skills` 一覧とREADMEの一覧を更新してください。
+
+### 同期のみ実行
+
 現在の `~/.codex/skills` から、このリポジトリの `skills/` へ取り込み直します。
 
 ```sh
