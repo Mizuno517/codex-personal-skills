@@ -1,0 +1,6 @@
+interface:
+  display_name: "ServiceNow CSA 一問一答"
+  short_description: "CSA本番相当の選択問題を根拠付きで1問ずつ出題"
+  default_prompt: "$quiz-servicenow-csa を使って、ServiceNow CSAの問題を1問ずつ出してください。"
+policy:
+  allow_implicit_invocation: false
