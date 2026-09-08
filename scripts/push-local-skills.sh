@@ -27,7 +27,7 @@ if [ "$(git rev-parse HEAD)" != "$(git rev-parse refs/remotes/origin/main)" ]; t
 fi
 
 bash "$repo_root/scripts/sync-from-local.sh"
-git add -- skills/
+git add -- managed-skills.txt skills/
 if git diff --cached --quiet; then
   echo "No skill changes to commit."
   exit 0

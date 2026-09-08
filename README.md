@@ -4,19 +4,13 @@
 
 ## 管理対象
 
-このリポジトリでは、`~/.codex/skills` 配下のうちカスタム skill だけを `skills/` に配置します。
+このリポジトリでは、`~/.codex/skills` 配下のうちカスタム skill だけを `skills/` に配置します。管理対象の一覧は [managed-skills.txt](managed-skills.txt) に集約しています。
 
-- `skills/create-csa-mistake-notes`
-- `skills/grilling`
-- `skills/hatch-pet`
-- `skills/i-have-adhd`
-- `skills/json-canvas`
-- `skills/knowledgebase-ingest`
-- `skills/markdown-to-pptx`
-- `skills/monthly-retrospective-from-dailynote`
-- `skills/obsidian-bases`
-- `skills/obsidian-markdown`
-- `skills/weekly-retrospective-from-dailynote`
+現在の対象 skill は、次のコマンドで確認できます。
+
+```sh
+sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' managed-skills.txt
+```
 
 `~/.codex/skills/.system` や `codex-primary-runtime` など、Codex 側が管理するものは含めません。
 
@@ -58,21 +52,7 @@ git pull --ff-only origin main
 
 ### 対象 skill
 
-現在、このリポジトリからコピーされる対象は以下です。
-
-```text
-create-csa-mistake-notes
-grilling
-hatch-pet
-i-have-adhd
-json-canvas
-knowledgebase-ingest
-markdown-to-pptx
-monthly-retrospective-from-dailynote
-obsidian-bases
-obsidian-markdown
-weekly-retrospective-from-dailynote
-```
+`install.sh` は、リポジトリの `skills/` 配下にある skill をコピーします。同期元から取り込む対象は、`sync-from-local.sh` が [managed-skills.txt](managed-skills.txt) から読み込みます。新しい skill を管理対象に加える場合は、このカタログへ1行追加し、対応する `skills/<skill-name>` を確認してください。
 
 `~/.codex/skills/.system` や Codex が管理する runtime はコピー対象ではありません。
 
@@ -128,8 +108,6 @@ alias push-skills='/Users/ryosukemizuno/Documents/codex-skills-skill-github/scri
 設定を読み込むと、`push-skills` または `push-skills "変更内容"` で実行できます。
 
 未コミットの変更がある場合やリモートとの差分がある場合は停止します。このリポジトリで差分を確認・解消してから再実行してください。pushだけ失敗した場合はcommitが残るため、原因を解消してこのリポジトリで `git push origin main` を実行します。
-
-新しいスキルを管理対象に加える場合は、先に `scripts/sync-from-local.sh` の `skills` 一覧とREADMEの一覧を更新してください。
 
 ### 同期のみ実行
 
