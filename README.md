@@ -42,7 +42,7 @@ git pull --ff-only origin main
 
 ### インストール
 
-以下を実行すると、`skills/` 配下の各 skill が `~/.codex/skills` へコピーされます。
+以下を実行すると、`managed-skills.txt` に登録された各 skill が `~/.codex/skills` へコピーされます。コピー前にカタログとSkill定義を検証するため、登録漏れや名前不一致がある場合は変更せず停止します。
 
 ```sh
 ./scripts/install.sh
@@ -52,9 +52,19 @@ git pull --ff-only origin main
 
 ### 対象 skill
 
-`install.sh` は、リポジトリの `skills/` 配下にある skill をコピーします。同期元から取り込む対象は、`sync-from-local.sh` が [managed-skills.txt](managed-skills.txt) から読み込みます。新しい skill を管理対象に加える場合は、このカタログへ1行追加し、対応する `skills/<skill-name>` を確認してください。
+`install.sh` と `sync-from-local.sh` は、どちらも [managed-skills.txt](managed-skills.txt) から対象を読み込みます。新しい skill を管理対象に加える場合は、対応する `skills/<skill-name>/SKILL.md` を作成し、カタログへソート順で1行追加してください。カタログと `skills/` 配下のディレクトリは完全に一致している必要があります。
 
 `~/.codex/skills/.system` や Codex が管理する runtime はコピー対象ではありません。
+
+### 検証
+
+変更をコミットする前に、次を実行してください。
+
+```sh
+./scripts/validate.sh
+```
+
+カタログの重複・ソート・実体との一致、`SKILL.md` のYAML frontmatter、`name` とディレクトリ名の一致、Skill配下の `.DS_Store`、スクリプトの実行権限とシェル構文を検査します。同じ検査はPull Requestでも実行されます。
 
 ### 実行後確認
 
