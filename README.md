@@ -14,6 +14,36 @@ sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' managed-skills.txt
 
 `~/.codex/skills/.system` や `codex-primary-runtime` など、Codex 側が管理するものは含めません。
 
+## 推奨ワークフロー
+
+`skills/<name>/` が正本、`managed-skills.txt` が配布対象のカタログです。通常はリポジトリ側を編集し、ローカルの `~/.codex/skills` はインストール先として扱います。
+
+```text
+skills/<name>/ + managed-skills.txt
+        │
+        ├─ ./scripts/validate.sh     構造・定義を検証
+        ├─ ./scripts/install.sh      repo → local へ反映
+        └─ Codexで評価ケースを確認
+```
+
+通常の変更は、ブランチと Pull Request を経由します。`main` へ直接 push しません。
+
+```sh
+git switch main
+git pull --ff-only origin main
+git switch -c codex/update-<skill-name>
+# skills/<skill-name>/ を編集
+./scripts/validate.sh
+./scripts/install.sh --skill <skill-name>
+# Codexで実タスクまたは評価ケースを確認
+git add skills/<skill-name> managed-skills.txt
+git commit -m "Update <skill-name>"
+git push -u origin HEAD
+# GitHubでPRを作成し、CI成功後にmainへマージ
+```
+
+マージしてローカルへ配布するまとまりには、必要に応じて `skills-YYYY.MM.N` 形式のタグを付けます。これにより、利用中のskills構成を再現しやすくなります。
+
 ## ローカルへ反映
 
 このリポジトリの内容を `~/.codex/skills` へコピーします。
@@ -46,6 +76,12 @@ git pull --ff-only origin main
 
 ```sh
 ./scripts/install.sh
+```
+
+1つのskillだけ反映する場合は、次を実行します。
+
+```sh
+./scripts/install.sh --skill weekly-retrospective-from-dailynote
 ```
 
 既存の同名 skill は、コピー前に削除されてから上書きされます。たとえば `skills/weekly-retrospective-from-dailynote` は `~/.codex/skills/weekly-retrospective-from-dailynote` に反映されます。
@@ -84,52 +120,22 @@ diff -qr skills ~/.codex/skills \
 
 差分が出る場合は、`~/.codex/skills` 側にこのリポジトリで管理していない個人 skill がある可能性があります。
 
-## ローカルから取り込み
+## ローカルで先に修正した場合の取り込み
 
-### 別プロジェクトから1コマンドでcommit・push
-
-`~/.codex/skills` のスキルを変更した後、どのディレクトリからでも次を実行できます。
+緊急修正などで `~/.codex/skills` を先に変更した場合だけ、対象を1 skillに限定して取り込みます。全件同期は使用しません。
 
 ```sh
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
+git switch -c codex/import-<skill-name>
+./scripts/diff-local.sh <skill-name>
+./scripts/import-local.sh <skill-name>
+git diff -- skills/<skill-name>
+./scripts/validate.sh
+git add skills/<skill-name>
+git commit -m "Import local <skill-name> changes"
+git push -u origin HEAD
+# GitHubでPRを作成し、CI成功後にmainへマージ
 ```
 
-コミットメッセージも指定できます。
+`diff-local.sh` と `import-local.sh` は、`managed-skills.txt` に登録済みのskillだけを受け付けます。ローカル側に対象skillがない場合は停止するため、削除と配置漏れを取り違えません。
 
-```sh
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh "Update weekly retrospective skill"
-```
-
-このリポジトリの `main` と `origin/main` が一致することを確認し、管理対象のスキルを同期、変更があればcommit・pushします。`CODEX_HOME` が設定されている場合は、その配下の `skills` が同期元になります。変更がなければcommitは作りません。
-
-別プロジェクトのCodexでも、次のように依頼できます。
-
-```text
-スキルの変更を反映するため、以下を実行してcommit・pushして。
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
-```
-
-短く呼び出したい場合は、`~/.zshrc` に次のaliasを追加してください。
-
-```sh
-alias push-skills='/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh'
-```
-
-設定を読み込むと、`push-skills` または `push-skills "変更内容"` で実行できます。
-
-未コミットの変更がある場合やリモートとの差分がある場合は停止します。このリポジトリで差分を確認・解消してから再実行してください。pushだけ失敗した場合はcommitが残るため、原因を解消してこのリポジトリで `git push origin main` を実行します。
-
-### 同期のみ実行
-
-現在の `~/.codex/skills` から、このリポジトリの `skills/` へ取り込み直します。
-
-```sh
-./scripts/sync-from-local.sh
-```
-
-取り込み後は差分を確認してから commit してください。
-
-```sh
-git status --short
-git diff
-```
+以前の `sync-from-local.sh` は全件上書きを防ぐため廃止されています。`push-local-skills.sh` は削除済みで、ローカル変更のcommit・`main` への直接pushは行いません。
