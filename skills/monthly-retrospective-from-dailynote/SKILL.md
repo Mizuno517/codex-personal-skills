@@ -1,10 +1,10 @@
 ---
 name: monthly-retrospective-from-dailynote
-description: Obsidian Vault内のDailyNoteを対象に、指定した1ヶ月分の記録を読み取り、月次振り返りをMarkdown形式で作成・必要に応じて012_MonthlyNoteへエクスポートする。月次振り返りの中で、Personal/Personal_Profile.md の見直し候補もあわせて整理する。
+description: Obsidian Vault内のDailyNoteを主根拠とし、対象月に重なるWeeklyNoteも補助参照して、月次振り返りをMarkdown形式で作成・必要に応じて012_MonthlyNoteへエクスポートする。月次振り返りの中で、Personal/Personal_Profile.md の見直し候補もあわせて整理する。
 ---
 # DailyNoteから月次振り返りを作成する
 
-このSkillは、Obsidian Vault内のDailyNoteを参照し、指定月の月次振り返りを作成するために使用する。
+このSkillは、Obsidian Vault内のDailyNoteを主根拠とし、WeeklyNoteも補助参照して、指定月の月次振り返りを作成するために使用する。
 
 月次振り返りでは、月間サマリー、主要テーマ、感情・エネルギー・価値観、来月への接続に加えて、`Personal/Personal_Profile.md` の見直し候補も検討する。ただし、Profile本体は自動更新しない。
 
@@ -16,6 +16,7 @@ description: Obsidian Vault内のDailyNoteを対象に、指定した1ヶ月分�
 
 - DailyNoteのファイル名は `YYYY-MM-DD.md`。
 - DailyNoteは通常 `010_DailyNote/` 配下にある。
+- WeeklyNoteは通常 `011_WeeklyNote/` 配下にあり、対象月と期間が重なる週を補助参照する。ユーザーが参照不要と指定した場合は省略する。
 - 対象月の1日から月末日までを対象にする。
 - 存在しない日付のNoteは `記録なし` として扱う。
 - エクスポート先は、指定がなければ `012_MonthlyNote/YYYY_MM.md` とする。
@@ -77,7 +78,9 @@ rg --files -g '2026-04-*.md'
 - 存在しない日付
 - DailyNoteが `010_DailyNote/` 配下にあるか
 
-WeeklyNoteやMonthlyNoteは、ユーザーが明示しない限り主な参照対象にしない。ただし、前月のMonthlyNoteは、当月の目標に相当する「来月のフォーカス」の確認に限って参照する。結果の根拠は当月のDailyNoteに置く。
+WeeklyNoteは、ユーザーが参照不要と指定していない限り、補助参照として検索する。`rg --files -g '*.md' 011_WeeklyNote` で候補を探し、既存ノートの期間Property、本文の日付・参照DailyNote、ファイル名の命名規則を確認して、対象月と期間が重なる週を選ぶ。`YYYY-Www.md` の場合はISO週の期間を確認し、月をまたぐ週や年をまたぐ週も取りこぼさない。作成日・更新日だけで対象週を判断しない。
+
+MonthlyNoteは、ユーザーが明示しない限り主な参照対象にしない。ただし、前月のMonthlyNoteは、当月の目標に相当する「来月のフォーカス」の確認に限って参照する。結果の根拠は当月のDailyNoteに置く。
 
 ### 3. DailyNoteを読む
 
@@ -93,6 +96,10 @@ rg -n "" 010_DailyNote/2026-04-*.md
 
 出力が途中で切れた場合は、日付ごと、または週ごとに分けて読み直す。
 
+対象月に重なるWeeklyNoteも読み、Y（活動・成果）、W（気づき・繰り返しパターン）、T（次にやること）と総評を補助情報として確認する。月をまたぐ週は当月の日付に対応する内容だけを使い、日付を切り分けられない内容は当月の事実として採用しない。
+
+WeeklyNoteの要約はDailyNoteと照合し、同じ出来事を重複計上しない。Tに書かれた予定は実行済みの成果として扱わない。DailyNoteと食い違う場合はDailyNoteを優先し、判断できない点は保留する。WeeklyNoteだけにある活動・成果は、リンク先の関連メモ・タスクなどで当月の事実を確認できる場合のみ補足し、実際の根拠とWeeklyNoteへのwikilinkを併記する。補助情報だけから感情・体調・自己理解やProfileの変化を推測せず、DailyNoteの欠落を埋めたことにしない。
+
 必要に応じて、現在の `Personal/Personal_Profile.md` も読む。Profileは比較対象として扱い、この時点では編集しない。
 
 対象月の前月にあたる `012_MonthlyNote/YYYY_MM.md` を確認し、「来月のフォーカス」の目標を番号・目標名とともに読み取る。年をまたぐ場合も暦上の前月を使う。前月ノートが未作成、または同セクションがない場合は、その旨を記し、過去の目標を後付けで作らない。
@@ -104,6 +111,7 @@ rg -n "" 010_DailyNote/2026-04-*.md
 - 主な出来事
 - 複数回出てきた仕事上のテーマ
 - 複数回出てきた私生活上のテーマ
+- WeeklyNoteで繰り返し整理された活動・気づき・未解決の課題（当月のDailyNoteと照合してテーマに統合する）
 - 体調、疲労、睡眠、運動、回復に関する記録
 - 学習、読書、AI、ツール、趣味、創作に関する記録
 - 本文に明示された感情表現
@@ -334,7 +342,7 @@ source:
 - `MonthlyNote` は既存MonthlyNoteとの整合のために付与する。
 - `Review` は振り返り系ノートを検索しやすくするために付与する。
 - `period`、`period_start`、`period_end` はDataviewで扱いやすくするために付与する。
-- `source: DailyNote` は参照元を明示するために付与する。
+- `source` は参照元を明示するために付与する。WeeklyNoteを実際に参照した場合のみ、リストに `WeeklyNote` も追加する。
 - Vault内で使われていないPropertyはむやみに増やさない。
 
 ### 7. エクスポート結果を検証する
@@ -343,12 +351,18 @@ source:
 
 - ファイル先頭40行程度を読み、Propertyと見出しが正しく入っていることを確認する。
 - 作成先パスを確認する。
+- WeeklyNoteを参照した場合は、利用した内容の根拠リンクと `source` に `WeeklyNote` があり、対象月外の出来事・予定・重複が成果に混ざっていないことを確認する。
 - 「来月のフォーカス」が3つの `todo` Callout形式で、各Calloutに番号・目標名・結果を確認する基準があり、「来月に持ち越す問い」セクションがないことを確認する。
 - 前月のフォーカスがある場合は、元の目標に対応する結果・根拠・次月への判断が揃っていること、前月ノートへのリンク先が正しいことを確認する。前月のフォーカスがない場合は、その理由が明記されていることを確認する。
 - 月次ノートに「翌月の振り返りへの引き継ぎ」の見出しや運用説明が出力されていないことを確認する。
 - Obsidian側で `updated` が自動更新された場合は、その旨をユーザーに伝える。
 
 ## 失敗時・例外時の対応
+
+WeeklyNoteが見つからない、または対象期間を特定できない場合：
+
+- 参照できなかった旨を最終回答に明記し、DailyNoteに基づいて作成を続ける。
+- WeeklyNoteの新規作成や更新は行わない。
 
 DailyNoteが見つからない場合：
 
