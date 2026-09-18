@@ -9,5 +9,6 @@ markdown-to-pptx
 monthly-retrospective-from-dailynote
 obsidian-bases
 obsidian-markdown
+plan-checklist
 quiz-servicenow-csa
 weekly-retrospective-from-dailynote

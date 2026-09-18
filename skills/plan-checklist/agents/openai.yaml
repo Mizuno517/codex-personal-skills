@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Checklist"
+  short_description: "実行前に計画ファイルを作成し、チェックリストに沿って作業と進捗を管理する"
+  default_prompt: "$plan-checklist を使い、タスクの計画をファイルに保存してから、各ステップを実行・更新してください。"
