@@ -7,14 +7,16 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 
 この Skill は、Obsidian Vault 内の KnowledgeBase 素材を、リンクされた再利用可能な wiki ページへ変換するために使用する。
 
-## 固定パス
+## パス
 
-- Vault: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0`
-- 運用ガイド: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/OPERATIONS.md`
-- Raw sources: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/raw`
-- Wiki output: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki`
-- Index: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki/index.md`
-- Log: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki/log.md`
+Vault はユーザーが指定したルート、または現在のワークスペースから特定し、CLI の `--vault` に渡す。以下はすべて Vault 相対パス。
+
+- 運用ガイド: `KnowledgeBase/OPERATIONS.md`
+- Raw sources: `KnowledgeBase/raw`
+- Wiki output: `KnowledgeBase/wiki`
+- Index: `KnowledgeBase/wiki/index.md`
+- Log: `KnowledgeBase/wiki/log.md`
+- 素材ごとの状態台帳: `KnowledgeBase/ingest-state.json`
 
 ## 最初に必ず行うこと
 
@@ -41,7 +43,7 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 
 ### 変更の確定と外部操作
 
-1. 作成・更新したページ、必要な `index.md` 更新、`log.md` の処理記録を同じ変更単位として確認・検証する。
+1. 作成・更新したページ、必要な `index.md` 更新、`log.md` の処理記録、状態台帳を同じ変更単位として確認・検証する。
 2. この Ingest の差分だけを stage し、staged diff を確認して commit する。commit message は既存履歴に合わせた簡潔な英語とする。変更がなければ commit しない。
 3. 認可された場合のみブランチを push し、認可された場合のみ PR を作成する。PR のタイトルと本文は原則として日本語にする。自動 merge は行わない。
 4. 認可がない外部操作は省略し、ローカルで完成した変更と検証結果を報告する。省略した操作と、その実行に必要な認可を明記する。
@@ -51,17 +53,18 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 
 1. `OPERATIONS.md` を読む。
 2. 実行目的と Git / PR の認可条件を確認する。PR 運用が指定・認可されている場合は、上記の事前確認を行う。
-3. `KnowledgeBase/raw` を確認し、未処理の素材、または最後の wiki/log 記録以降に更新された可能性がある素材を特定する。
+3. [処理状態と再実行](references/ingest-state.md) を読み、補助CLIの `status` で素材の内容ハッシュと状態を確認する。mtimeや最後のlog日時だけでは未処理と判断しない。台帳未登録の素材は、旧log・出典・既存本文を照合してから処理範囲を決める。
 4. `KnowledgeBase/wiki` の関連する既存ページを確認する。特に `index.md`、`log.md`、およびタイトル・タグ・出典・概念が重なるページを確認する。新規ページを作る場合は、代表的な既存ページを1件読み、現在の見出し・callout・リンク形式に合わせる。
 5. 調査のみなら調査結果を報告して終了する。全件スキップなどで変更が不要なら、その理由を報告して終了する。編集が必要なら上記の条件に従ってブランチを準備し、選定した素材を wiki に取り込む。
    - 1ページ1トピックに分ける。
    - 既に同じトピックが存在する場合は、新規作成よりも既存ページの更新・統合を優先する。
    - 独立した再利用可能なトピックが不足している場合のみ、新規ページを作成する。
    - 必要に応じて、双方向または文脈上有用な `[[WikiLink]]` を追加する。
-6. 新規作成または大きく変更したページが見つけやすくなるように、`wiki/index.md` を更新する。
-7. `wiki/log.md` に、処理日時、対象素材、作成・更新したページ、判断に迷った点や重要な判断を追記する。
+6. 新規作成または大きく変更したページが見つけやすくなるように、必要な場合だけ `wiki/index.md` を更新する。
+7. 実際のWiki更新がある場合だけ `wiki/log.md` に、処理日時、対象素材、作成・更新したページ、判断に迷った点や重要な判断を追記する。再開では既存の対応する記録を確認し、同じ処理を二重に記録しない。
 8. 変更ファイルについて、明らかなMarkdown崩れ、frontmatter不足、見出し構造、callout、内部リンク、意図しない上書きがないかを検証する。対象ファイルに `git diff --check -- <files>` を実行する。
-9. Git / PR の実行条件に従って変更を確定する。push・PR 作成はそれぞれ認可されている場合のみ行う。
+9. 反映・検証が済んだ素材だけを `complete` として記録する。途中失敗や残作業がある素材は `partial` にして、反映済みの取り込み先と具体的な残作業を保存する。全件スキップなら本文・updated・index・台帳・永続的なlogを更新しない。
+10. Git / PR の実行条件に従って変更を確定する。push・PR 作成はそれぞれ認可されている場合のみ行う。
 
 ## ページルール
 
@@ -134,8 +137,9 @@ status: draft
 
 素材の処理状態が曖昧な場合は、保守的に判断する。
 
-- 素材が既存ページや log に明確に反映済みの場合は、スキップするか、不足しているリンクだけを追加する。
-- 素材が一部だけ取り込まれている場合は、不足している構造を補完し、log に継続処理であることを記録する。
+- 同じ内容ハッシュで `complete`、取り込み先が存在する素材はスキップし、不要な差分を作らない。
+- 内容変更・一部処理・未登録の素材は、台帳と実際の本文・出典を照合する。反映済みの説明は再生成せず、不足分だけを統合する。途中失敗で台帳に残らなかった変更も実ファイルから確認する。
+- Wiki本文に実質的な変更がなければ `updated` やindex、処理したというlogを更新しない。既存素材の移行・内容変更の照合で必要な台帳更新だけは行ってよい。
 - 統合先候補が複数ある場合は、最も具体的な既存ページを選び、その判断を `log.md` に記録する。
 
 ## 最終応答
@@ -149,3 +153,7 @@ status: draft
 - Git 操作の完了状況。実施した場合はブランチ名、commit hash、push 先、Pull Request URL。省略した場合は変更なし・未認可などの理由。
 - 失敗がある場合は、完了済み工程と未完了工程、原因、変更の保持状況、再開方法。
 - 判断が曖昧なまま残した項目。
+
+## このSkillの動作検証
+
+`python3 -B skills/knowledgebase-ingest/tests/test_ingest_state.py` をリポジトリルートから実行する。一時Vaultで再実行、mtime、内容変更、途中失敗・再開、旧素材の移行と記録の拒否条件を確認する。その後 `./scripts/validate.sh` を実行する。

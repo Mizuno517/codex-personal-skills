@@ -11,5 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test knowledgebase ingestion state
+        run: python3 -B skills/knowledgebase-ingest/tests/test_ingest_state.py
       - name: Validate managed skills
         run: ./scripts/validate.sh
