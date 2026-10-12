@@ -1,0 +1,7 @@
+interface:
+  display_name: "KnowledgeBase Capture"
+  short_description: "会話やファイルの調査結果を根拠と判断理由付きのノートに整理して保存"
+  default_prompt: "Use $knowledgebase-capture to save this research as a KnowledgeBase report and suggest wiki integration candidates in chat."
+
+policy:
+  allow_implicit_invocation: true
