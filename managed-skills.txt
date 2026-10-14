@@ -4,6 +4,7 @@ grilling
 hatch-pet
 i-have-adhd
 json-canvas
+kindle-highlight-extract
 knowledgebase-capture
 knowledgebase-ingest
 markdown-to-pptx
