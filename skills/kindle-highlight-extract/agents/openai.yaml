@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kindle Highlight Extract"
+  short_description: "Chromeで選択したKindle本のハイライト・位置番号・メモをMarkdownに抽出"
+  default_prompt: "$kindle-highlight-extract を使って、この本のハイライトをMarkdownにしてください。"
