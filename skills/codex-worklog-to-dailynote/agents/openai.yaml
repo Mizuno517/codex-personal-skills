@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Worklog to DailyNote"
+  short_description: "Codexの当日作業をDailyNoteの追記案に整理し、承認後に反映"
+  default_prompt: "$codex-worklog-to-dailynote を使って、今日実行したCodexセッションの作業記録を今日のデイリーノートに反映して。"
