@@ -16,6 +16,25 @@ description: 週次振り返り、読書ノート、打ち合わせメモ、プ�
 
 必要なノートや設定を読めず、保存先・必須項目・重複の有無を確かめられない場合は、確認できた範囲で暫定案を示す。確認不足の候補は保存せず、不足情報を伝える。設定やテンプレート自体はこのSkillで変更しない。
 
+### Vault内の参照先と確認項目
+
+以下は2026-10-20に確認した構成を基にした参照先で、すべてVault相対パス。別Vaultや設定変更後にもこの値を固定適用せず、ユーザーの指定と現在の設定・実例を確認して使う。
+
+| 参照先 | 確認する内容 |
+| --- | --- |
+| `ReadMe.md`、`050_Notes/TaskNotes運用ルール.md`、`TaskNotes/Start Here.md` | 保存先、命名・識別、作成方法、日付と状態の運用。運用上はTaskNotesの作成コマンドを原則とするため、利用可能な連携を確認する。ファイルを直接作成した場合はアプリでの認識を別途検証する。 |
+| `.obsidian/plugins/tasknotes/data.json` | `tasksFolder`、`archiveFolder`、`taskTag`、`fieldMapping`、状態・優先度と初期値、`taskCreationDefaults`、プロジェクト候補条件。必要な設定項目だけ参照する。 |
+| `TaskNotes/Tasks/`、`TaskNotes/Archive/` | 現役・完了・保管済みのタスクと実際のfrontmatter。Tasks内の `done` も重複照合から除外しない。 |
+| `TaskNotes/Views/relationships.base` | SubtasksとProjectsの参照条件。本文の関連リンク、親子関係、プロジェクトへの直接所属を区別する。 |
+| `001_Projects/` | `project` タグを持つプロジェクトノートと、リンク先の実在・目的の一致。単発タスクには無理に所属先を作らない。 |
+
+確認時の保存先は `TaskNotes/Tasks/`、Archive先は `TaskNotes/Archive/`。初期状態は `backlog`、初期優先度は `normal` で、状態値は `backlog / todo / in-progress / pending / done`、完了扱いは `done` のみだった。自動Archiveは無効で、現役タスクの識別タグは `task`、Archive後は `archived`。これらは現在設定を再確認するための手掛かりとし、起票だけを理由に `todo` へ変更したり、完了タスクを移動したりしない。
+
+- `title` のないタスクも通常の照合対象とする。ファイル名・パスを起点に内容を読み、`title` を必須とせず、整合のためだけに追加しない。確認した命名はタイトルと同じファイル名で、独自IDは使わない。
+- `status / priority / dateCreated / dateModified / tags` を既存構成に合わせ、`created / updated` が併存していてもTaskNotesの日時の代用にしない。`completedDate` は実際の完了の根拠がある場合に扱い、新規未完了タスクへ付けない。`tasknotes_manual_order` などの追加項目は保持し、不要な全体整形をしない。
+- `due` は完了期限、`scheduled` は着手予定日。確認時の `taskCreationDefaults.defaultDueDate` と `defaultScheduledDate` は `none` で、運用文書の「scheduledは当日」と差があった。文書だけを根拠に当日を埋めず、現在設定とユーザーの指定を照合する。未定日は既存形式に合わせて省略・空欄とし、設定自体は変更しない。
+- 確認したSubtasksビューは、子の `projects` に親タスクへのリンクがあるかを参照する。親子として作成するときはこの表現を確認し、独自の `parent`、定期タスク用の `recurrence_parent`、依存関係の `blockedBy` で代用しない。親の所属プロジェクトが子へ動的に継承されるとは限らず、`inheritParentTaskProperties: true` だけで断定しない。子にもプロジェクトへの直接所属が必要で認可されている場合は、`projects` に親タスクとプロジェクト双方のリンクを明記する。
+
 ## 行動を抽出し、既存タスクと照合する
 
 - 候補ごとに根拠ノートのパスと見出し・該当箇所を残し、原文が示す「完了済み」「進行中」「提案」「未確認」を区別する。チェックボックスが未完了でも、本文や現在のタスク状態を確認する。矛盾は都合よく解釈しない。
