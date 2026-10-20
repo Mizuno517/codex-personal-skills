@@ -10,6 +10,7 @@ knowledgebase-capture
 knowledgebase-ingest
 markdown-to-pptx
 monthly-retrospective-from-dailynote
+notes-to-tasknotes
 obsidian-bases
 obsidian-markdown
 plan-checklist
