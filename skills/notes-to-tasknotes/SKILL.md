@@ -16,24 +16,11 @@ description: 週次振り返り、読書ノート、打ち合わせメモ、プ�
 
 必要なノートや設定を読めず、保存先・必須項目・重複の有無を確かめられない場合は、確認できた範囲で暫定案を示す。確認不足の候補は保存せず、不足情報を伝える。設定やテンプレート自体はこのSkillで変更しない。
 
-### Vault内の参照先と確認項目
+### 実Vaultに合わせるための参照先
 
-以下は2026-10-20に確認した構成を基にした参照先で、すべてVault相対パス。別Vaultや設定変更後にもこの値を固定適用せず、ユーザーの指定と現在の設定・実例を確認して使う。
+運用の特定時は [references/vault-profile.md](references/vault-profile.md) を読む。Vault相対の `ReadMe.md`、`050_Notes/TaskNotes運用ルール.md`、`.obsidian/plugins/tasknotes/data.json` を入口に、保存先、プロパティ、初期値を現在の設定で確認する。親子タスクを扱う場合は `TaskNotes/Views/relationships.base` の条件も確認する。
 
-| 参照先 | 確認する内容 |
-| --- | --- |
-| `ReadMe.md`、`050_Notes/TaskNotes運用ルール.md`、`TaskNotes/Start Here.md` | 保存先、命名・識別、作成方法、日付と状態の運用。運用上はTaskNotesの作成コマンドを原則とするため、利用可能な連携を確認する。ファイルを直接作成した場合はアプリでの認識を別途検証する。 |
-| `.obsidian/plugins/tasknotes/data.json` | `tasksFolder`、`archiveFolder`、`taskTag`、`fieldMapping`、状態・優先度と初期値、`taskCreationDefaults`、プロジェクト候補条件。必要な設定項目だけ参照する。 |
-| `TaskNotes/Tasks/`、`TaskNotes/Archive/` | 現役・完了・保管済みのタスクと実際のfrontmatter。Tasks内の `done` も重複照合から除外しない。 |
-| `TaskNotes/Views/relationships.base` | SubtasksとProjectsの参照条件。本文の関連リンク、親子関係、プロジェクトへの直接所属を区別する。 |
-| `001_Projects/` | `project` タグを持つプロジェクトノートと、リンク先の実在・目的の一致。単発タスクには無理に所属先を作らない。 |
-
-確認時の保存先は `TaskNotes/Tasks/`、Archive先は `TaskNotes/Archive/`。初期状態は `backlog`、初期優先度は `normal` で、状態値は `backlog / todo / in-progress / pending / done`、完了扱いは `done` のみだった。自動Archiveは無効で、現役タスクの識別タグは `task`、Archive後は `archived`。これらは現在設定を再確認するための手掛かりとし、起票だけを理由に `todo` へ変更したり、完了タスクを移動したりしない。
-
-- `title` のないタスクも通常の照合対象とする。ファイル名・パスを起点に内容を読み、`title` を必須とせず、整合のためだけに追加しない。確認した命名はタイトルと同じファイル名で、独自IDは使わない。
-- `status / priority / dateCreated / dateModified / tags` を既存構成に合わせ、`created / updated` が併存していてもTaskNotesの日時の代用にしない。`completedDate` は実際の完了の根拠がある場合に扱い、新規未完了タスクへ付けない。`tasknotes_manual_order` などの追加項目は保持し、不要な全体整形をしない。
-- `due` は完了期限、`scheduled` は着手予定日。確認時の `taskCreationDefaults.defaultDueDate` と `defaultScheduledDate` は `none` で、運用文書の「scheduledは当日」と差があった。文書だけを根拠に当日を埋めず、現在設定とユーザーの指定を照合する。未定日は既存形式に合わせて省略・空欄とし、設定自体は変更しない。
-- 確認したSubtasksビューは、子の `projects` に親タスクへのリンクがあるかを参照する。親子として作成するときはこの表現を確認し、独自の `parent`、定期タスク用の `recurrence_parent`、依存関係の `blockedBy` で代用しない。親の所属プロジェクトが子へ動的に継承されるとは限らず、`inheritParentTaskProperties: true` だけで断定しない。子にもプロジェクトへの直接所属が必要で認可されている場合は、`projects` に親タスクとプロジェクト双方のリンクを明記する。
+実Vaultに沿った設定値・日時・識別タグ・親子関係の注意点はreferenceへ集約している。`title` のないタスクもファイル名と内容で照合し、完了・Archive済みも探索対象にする。文書と設定の差や、プロジェクトの継承を推測で補わない。明示的なユーザー指定を優先し、保存に影響する矛盾が解決できない候補だけを保留する。
 
 ## 行動を抽出し、既存タスクと照合する
 
@@ -73,10 +60,12 @@ description: 週次振り返り、読書ノート、打ち合わせメモ、プ�
 5. 編集直前の内容と比較し、対象外のファイル・プロパティ・ユーザーの変更が保たれたことを確認する。Gitが利用可能なら対象差分の `git diff --check -- <対象ファイル>` も行う。新規・未追跡ファイルは直接内容を確認し、このコマンドだけで検証済みとしない。Git操作はVaultのルールとユーザーの認可に従う。
 6. 同じ根拠で再照合し、新規起票や同じ追記が再び候補に残らないことを確認する。途中で保存に失敗した場合は成功したファイルと未処理を分け、再実行では保存済み分を飛ばす。読戻し検証に失敗した場合は完了と報告せず、失敗箇所と修正の要否を示す。
 
-最終回答には、新規・更新したファイルと要点、対応不要・習慣・保留の理由、検証結果と参照制約を簡潔に示す。提案のみならファイル未変更を明記する。Obsidian上のTaskNotes認識や表示を確認できない場合は、ファイル検証と区別して未実施と記す。
+ファイル保存の完了には、読み戻し、プロパティ・内部リンク・対象差分・重複の検証が必要。失敗が残れば完了とせず、保存済み範囲と未解決事項を報告する。Obsidian上のTaskNotes認識・表示の確認は、利用可能な連携がある場合に実施する。連携がなければ、その確認のためだけに保存を止めず、「ファイル保存・検証は完了、アプリ認識・表示は未検証」と区別する。確認できた認識・表示の不具合は未解決事項として報告する。
+
+最終回答には、新規・更新したファイルと要点、対応不要・習慣・保留の理由、ファイル検証とアプリ確認それぞれの結果、参照制約を簡潔に示す。提案のみならファイル未変更を明記する。
 
 ## 他Skillとの分担と変更時の検証
 
 `weekly-retrospective-from-dailynote` は振り返りと次の行動の整理、`codex-worklog-to-dailynote` は実施したCodex作業の記録を担当する。このSkillは、その後の行動の判定・具体化・TaskNotesへの起票を担当する。これらを自動実行して別のノートを更新しない。
 
-Skill変更時は [references/validation.md](references/validation.md) の架空ケースを使い、一時ディレクトリで判断・認可境界・保存差分を確認する。実Vaultや個人・業務情報を検証素材に使わない。文面の静的確認、模擬実行、実アプリ検証の結果を区別する。
+Skill変更時は [references/validation.md](references/validation.md) の依頼例で発動・非発動を確認し、実Vaultに近い架空ケースを一時ディレクトリで実行して、判断・認可境界・保存差分・再実行を確認する。実Vaultや個人・業務情報を検証素材に使わない。文面の静的確認、模擬実行、実アプリ検証の結果を区別する。
