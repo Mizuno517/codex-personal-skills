@@ -17,6 +17,10 @@
 - `due` は完了期限、`scheduled` は着手予定日。確認時の `taskCreationDefaults.defaultDueDate` と `defaultScheduledDate` は `none` で、運用文書の「scheduledは当日」と差があった。文書だけを根拠に当日を埋めず、現在設定とユーザーの指定を照合する。未定日は既存形式に合わせて省略・空欄とし、設定自体は変更しない。
 - 確認したSubtasksビューは、子の `projects` に親タスクへのリンクがあるかを参照する。親子として作成するときはこの表現を確認し、独自の `parent`、定期タスク用の `recurrence_parent`、依存関係の `blockedBy` で代用しない。親の所属プロジェクトが子へ動的に継承されるとは限らず、`inheritParentTaskProperties: true` だけで断定しない。子にもプロジェクトへの直接所属が必要で認可されている場合は、`projects` に親タスクとプロジェクト双方のリンクを明記する。
 
+## 新規生成の書式
+
+本文構成を具体化する場合は [template-usage.md](template-usage.md) と、そこから参照する生成用テンプレートのドラフトを読む。プロパティの値は本資料と現在設定から決め、実Vaultのテンプレートがあれば優先する。検証用の架空日時やリンクを生成ファイルへコピーしない。
+
 ## 検証素材への適用
 
 検証時は上記の構成を架空Vaultへ写し、名称・本文・日付のみ架空にする。プラグインの実行に必要な全設定を再現するものではない。`fieldMapping` は `status / priority / projects / due / scheduled / dateCreated / dateModified / completedDate` を同名へ対応付け、優先度の値は `none / low / normal / high` とする。プロジェクト候補条件は `001_Projects/` と `project` タグに合わせる。
