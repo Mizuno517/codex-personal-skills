@@ -1,0 +1,4 @@
+interface:
+  display_name: "Notes to TaskNotes"
+  short_description: "メモの行動を既存タスクと照合し、具体案への承認後にTaskNotesへ起票・追記"
+  default_prompt: "Use $notes-to-tasknotes to propose actionable TaskNotes from this note, check existing tasks for duplicates, and wait for my approval before creating or updating files."
