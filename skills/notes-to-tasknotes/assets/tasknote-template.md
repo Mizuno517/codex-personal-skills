@@ -15,7 +15,7 @@ updated: "{{updated}}"
 
 ## 実行内容
 
-{{action_steps}}
+- [ ] {{action_step}}
 
 ## 根拠
 
