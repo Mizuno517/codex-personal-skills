@@ -13,6 +13,7 @@ monthly-retrospective-from-dailynote
 notes-to-tasknotes
 obsidian-bases
 obsidian-markdown
+outline-presentation-story
 plan-checklist
 quiz-servicenow-csa
 weekly-retrospective-from-dailynote
