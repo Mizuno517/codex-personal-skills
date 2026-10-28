@@ -7,18 +7,27 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 
 この Skill は、Obsidian Vault 内の KnowledgeBase 素材を、リンクされた再利用可能な wiki ページへ変換するために使用する。
 
-## 固定パス
+## 対象Vaultと参照先を決める
 
-- Vault: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0`
-- 運用ガイド: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/OPERATIONS.md`
-- Raw sources: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/raw`
-- Wiki output: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki`
-- Index: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki/index.md`
-- Log: `/Users/ryosukemizuno/Documents/Obsidian Vault_ver.4.0/KnowledgeBase/wiki/log.md`
+1. 今回の依頼で指定されたVaultパスを優先する。指定がなければ、実行環境の `OBSIDIAN_VAULT_PATH` を読み取って使う。
+2. パスが未設定・空、取得不能、または複数の指定から対象を特定できない場合は、必要なパスの指定を求め、編集せずに止める。現在のディレクトリや過去に使ったVaultから推測しない。
+3. 選んだパスが存在する読み取り可能なディレクトリであり、その中の `KnowledgeBase/OPERATIONS.md` が読み取り可能なファイルであることを確認する。無効な明示指定を環境変数の値で代用せず、原因を伝えて正しい指定を求める。確認のためにVaultや運用ガイドを新規作成しない。
+
+以下はすべて、選定した同じVaultルートからの相対パスとする。
+
+| 用途 | Vault相対パス |
+| --- | --- |
+| 運用ガイド | `KnowledgeBase/OPERATIONS.md` |
+| Raw sources | `KnowledgeBase/raw` |
+| Wiki output | `KnowledgeBase/wiki` |
+| Index | `KnowledgeBase/wiki/index.md` |
+| Log | `KnowledgeBase/wiki/log.md` |
+
+シェルで扱う場合は、選定したパスを変数に保持し、`"$vault_root/KnowledgeBase/OPERATIONS.md"` のように引用して空白を含むパスも一つの引数として渡す。パス文字列をコマンドとして評価しない。
 
 ## 最初に必ず行うこと
 
-必ず最初に `KnowledgeBase/OPERATIONS.md` を読む。  
+対象Vaultの確認後、適用される `AGENTS.md` と、そのVaultの `KnowledgeBase/OPERATIONS.md` を素材処理前に読む。
 ページ構成や素材の処理方法については、現在の KnowledgeBase ルールの正として `OPERATIONS.md` を優先する。Git 操作と外部操作の認可は、ユーザーの明示的な依頼および対象リポジトリに適用される `AGENTS.md` に従う。`OPERATIONS.md` やこの Skill に PR 手順があるだけでは、push・PR 作成の認可とはみなさない。
 
 ## Git / PR の実行条件
@@ -49,7 +58,7 @@ description: Obsidian Vault の KnowledgeBase/raw にある素材を KnowledgeBa
 
 ## ワークフロー
 
-1. `OPERATIONS.md` を読む。
+1. 上記の手順で対象Vaultと参照先を確定し、適用される `AGENTS.md` と `OPERATIONS.md` を読む。以後の相対パスはこのVaultを起点とする。
 2. 実行目的と Git / PR の認可条件を確認する。PR 運用が指定・認可されている場合は、上記の事前確認を行う。
 3. `KnowledgeBase/raw` を確認し、未処理の素材、または最後の wiki/log 記録以降に更新された可能性がある素材を特定する。
 4. `KnowledgeBase/wiki` の関連する既存ページを確認する。特に `index.md`、`log.md`、およびタイトル・タグ・出典・概念が重なるページを確認する。新規ページを作る場合は、代表的な既存ページを1件読み、現在の見出し・callout・リンク形式に合わせる。

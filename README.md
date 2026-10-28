@@ -82,6 +82,20 @@ CODEX_HOME="/path/with spaces/codex" ./scripts/import-local.sh notes-to-tasknote
 
 変更したSkillは通常の開発と同じレビュー・個別検証を行い、対象差分だけをcommitします。push・PR作成の認可は [AGENTS.md](AGENTS.md) に従います。
 
+## knowledgebase-ingestのVault設定
+
+`knowledgebase-ingest` は、依頼で指定されたVaultパスを優先し、指定がない場合は実行環境の `OBSIDIAN_VAULT_PATH` を使います。Vault内の運用ガイド、raw、wiki、index、logの配置は変わりません。
+
+Macのzshでは、たとえば次の設定を `~/.zshrc` に追加し、新しいターミナルを開くか `source ~/.zshrc` で読み込みます。パスは自分のVaultに置き換えてください。
+
+```sh
+export OBSIDIAN_VAULT_PATH="/path/with spaces/My Vault"
+```
+
+環境変数は、そのシェルとそこから起動したプロセスに引き継がれます。アプリや別の実行環境に同じ値が渡るとは限らないため、Skillを実行する環境から取得できることを確認してください。取得できない場合は、依頼文でVaultパスを指定できます。シェル設定の変更は自動では行いません。
+
+未設定・空の値や無効なパスでは編集せず、正しい指定を求めます。明示指定が無効な場合も、別のVaultへ切り替えません。処理前にVaultと `KnowledgeBase/OPERATIONS.md` の存在・読み取り可否を確認します。
+
 ## 廃止した同期経路
 
 `sync-from-local.sh` による全件取り込みと、`push-local-skills.sh` による自動commit・mainへの直接pushは廃止しました。旧コマンドは移行案内を表示して失敗終了し、ファイル・Git・リモートを変更しません。以前のaliasやショートカットも更新してください。
