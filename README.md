@@ -1,135 +1,87 @@
 # Codex Personal Skills
 
-個人で管理するカスタム Codex skills を GitHub で管理するためのリポジトリです。
+個人で管理するカスタム Codex skills の正本リポジトリです。通常は `skills/<name>/` を編集し、検証した内容をローカルへインストールします。
 
 ## 管理対象
 
-このリポジトリでは、`~/.codex/skills` 配下のうちカスタム skill だけを `skills/` に配置します。管理対象の一覧は [managed-skills.txt](managed-skills.txt) に集約しています。
-
-現在の対象 skill は、次のコマンドで確認できます。
+配布対象は [managed-skills.txt](managed-skills.txt) に集約しています。
 
 ```sh
 sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' managed-skills.txt
 ```
 
-`~/.codex/skills/.system` や `codex-primary-runtime` など、Codex 側が管理するものは含めません。
+`skills/` 直下のディレクトリとカタログは完全に一致させます。`.system` やCodex管理のruntimeは含めません。
 
-## ローカルへ反映
+## 通常の開発手順
 
-このリポジトリの内容を `~/.codex/skills` へコピーします。
-
-### コピー先
-
-`scripts/install.sh` は、以下のディレクトリへ skill をコピーします。
-
-```sh
-~/.codex/skills
-```
-
-このREADMEでは、`CODEX_HOME` は未設定である前提で説明します。
-
-### 事前確認
-
-作業前に、リポジトリが最新であることと、未コミットの変更がないことを確認します。
+1. `git status --short` で既存変更を確認し、保持します。
+2. mainを更新する場合は `git pull --ff-only origin main` を実行します。
+3. `git switch -c codex/<topic>` で作業ブランチを作成し、リポジトリ側のSkillを編集します。
+4. [AGENTS.md](AGENTS.md) と [Skillレビューの運用](docs/skill-review.md) に従ってレビュー・検証します。
+5. 依頼に関係する差分だけをcommitし、push・PR作成は明示的な依頼がある場合に行います。
 
 ```sh
-cd /Users/ryosukemizuno/Documents/codex-skills-skill-github
-git status --short
-git pull --ff-only origin main
+./scripts/validate.sh
+python3 -B tests/test_local_skill_workflow.py
+git diff --check
 ```
 
-`git status --short` に何か表示された場合は、その変更が必要なものか確認してから進めてください。
+共通validatorはカタログ、frontmatter、nameとディレクトリ名の一致、`.DS_Store`、スクリプトの実行権限・shell構文を検査します。Skillの動作や成果物の品質は個別に確認します。同じ構造検査と同期経路の動作テストをCIでも実行します。
 
-### インストール
+## リポジトリからローカルへインストール
 
-以下を実行すると、`managed-skills.txt` に登録された各 skill が `~/.codex/skills` へコピーされます。コピー前にカタログとSkill定義を検証するため、登録漏れや名前不一致がある場合は変更せず停止します。
+ユーザーがインストールを明示的に依頼した場合に実行します。
 
 ```sh
 ./scripts/install.sh
 ```
 
-既存の同名 skill は、コピー前に削除されてから上書きされます。たとえば `skills/weekly-retrospective-from-dailynote` は `~/.codex/skills/weekly-retrospective-from-dailynote` に反映されます。
+カタログに登録された全Skillを `${CODEX_HOME:-$HOME/.codex}/skills` へコピーします。既存の同名Skillディレクトリを置換するため、ローカルだけの変更がある場合は、先に下記の差分確認・取り込みを行ってください。管理対象外のSkillは変更しません。
 
-### 対象 skill
+## ローカルから1 Skillだけ取り込む
 
-`install.sh` と `sync-from-local.sh` は、どちらも [managed-skills.txt](managed-skills.txt) から対象を読み込みます。新しい skill を管理対象に加える場合は、対応する `skills/<skill-name>/SKILL.md` を作成し、カタログへソート順で1行追加してください。カタログと `skills/` 配下のディレクトリは完全に一致している必要があります。
+ローカル側で修正した内容を正本へ戻す必要がある場合の例外操作です。取り込みはユーザーが明示的に依頼した場合だけ行います。
 
-`~/.codex/skills/.system` や Codex が管理する runtime はコピー対象ではありません。
+### 1. 対象と差分を確認する
 
-### 検証
-
-変更をコミットする前に、次を実行してください。
-
-```sh
-./scripts/validate.sh
-```
-
-カタログの重複・ソート・実体との一致、`SKILL.md` のYAML frontmatter、`name` とディレクトリ名の一致、Skill配下の `.DS_Store`、スクリプトの実行権限とシェル構文を検査します。同じ検査はPull Requestでも実行されます。
-
-### 実行後確認
-
-コピー後、配置された skill を確認します。
-
-```sh
-ls ~/.codex/skills
-```
-
-必要に応じて、リポジトリの `skills/` とコピー先の差分を確認します。
-
-```sh
-diff -qr skills ~/.codex/skills \
-  -x .system \
-  -x codex-primary-runtime
-```
-
-差分が出る場合は、`~/.codex/skills` 側にこのリポジトリで管理していない個人 skill がある可能性があります。
-
-## ローカルから取り込み
-
-### 別プロジェクトから1コマンドでcommit・push
-
-`~/.codex/skills` のスキルを変更した後、どのディレクトリからでも次を実行できます。
-
-```sh
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
-```
-
-コミットメッセージも指定できます。
-
-```sh
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh "Update weekly retrospective skill"
-```
-
-このリポジトリの `main` と `origin/main` が一致することを確認し、管理対象のスキルを同期、変更があればcommit・pushします。`CODEX_HOME` が設定されている場合は、その配下の `skills` が同期元になります。変更がなければcommitは作りません。
-
-別プロジェクトのCodexでも、次のように依頼できます。
-
-```text
-スキルの変更を反映するため、以下を実行してcommit・pushして。
-/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh
-```
-
-短く呼び出したい場合は、`~/.zshrc` に次のaliasを追加してください。
-
-```sh
-alias push-skills='/Users/ryosukemizuno/Documents/codex-skills-skill-github/scripts/push-local-skills.sh'
-```
-
-設定を読み込むと、`push-skills` または `push-skills "変更内容"` で実行できます。
-
-未コミットの変更がある場合やリモートとの差分がある場合は停止します。このリポジトリで差分を確認・解消してから再実行してください。pushだけ失敗した場合はcommitが残るため、原因を解消してこのリポジトリで `git push origin main` を実行します。
-
-### 同期のみ実行
-
-現在の `~/.codex/skills` から、このリポジトリの `skills/` へ取り込み直します。
-
-```sh
-./scripts/sync-from-local.sh
-```
-
-取り込み後は差分を確認してから commit してください。
+作業ブランチを用意し、対象Skillの既存のリポジトリ変更も確認します。
 
 ```sh
 git status --short
-git diff
+git diff -- skills/notes-to-tasknotes
+./scripts/diff-local.sh notes-to-tasknotes
 ```
+
+`diff-local.sh` は読み取り専用です。リポジトリが左側（`-`）、ローカルが右側（`+`）です。終了コードは一致が0、差分ありが1、引数・パスなどのエラーが2です。`.DS_Store` は比較から除外します。
+
+### 2. 指定したSkillだけ取り込む
+
+```sh
+./scripts/import-local.sh notes-to-tasknotes
+git diff -- skills/notes-to-tasknotes
+./scripts/validate.sh
+git diff --check
+```
+
+`import-local.sh` は指定Skillのディレクトリ全体を置換します。ローカルにないファイルはリポジトリ側からも削除されるため、差分を必ず確認してください。対象に既存変更がある場合は、先にその内容を保存・整理し、取り込みで失わないことを確認します。
+
+取り込み元は `${CODEX_HOME:-$HOME/.codex}/skills` です。空白を含むパスにも対応します。
+
+```sh
+CODEX_HOME="/path/with spaces/codex" ./scripts/diff-local.sh notes-to-tasknotes
+CODEX_HOME="/path/with spaces/codex" ./scripts/import-local.sh notes-to-tasknotes
+```
+
+両コマンドは管理対象の名前を1件だけ受け付けます。未登録名、対象ディレクトリや `SKILL.md` の欠落、同一または包含関係にある取り込み元・先、Skill内のsymlinkはエラーにします。新規Skillの登録はこのコマンドでは行いません。
+
+取り込みでは、現在のリポジトリを検証後、一時コピーから `.DS_Store` を除去し、候補も共通validatorで検証してから置換します。コピー・候補検証に失敗した場合は元の対象を保持します。一致していれば置換しません。対象外のSkill・カタログ・インストール先は変更せず、stage・commit・push・PR作成も行いません。
+
+同じリポジトリへの取り込みは逐次実行し、実行中は対象Skillを別プロセスから編集しないでください。強制終了や電源断時に `.skill-import.*` が残った場合は、中の `original` と対象Skillの状態を確認して復旧します。
+
+### 3. レビュー後にcommit・PRへ進める
+
+変更したSkillは通常の開発と同じレビュー・個別検証を行い、対象差分だけをcommitします。push・PR作成の認可は [AGENTS.md](AGENTS.md) に従います。
+
+## 廃止した同期経路
+
+`sync-from-local.sh` による全件取り込みと、`push-local-skills.sh` による自動commit・mainへの直接pushは廃止しました。旧コマンドは移行案内を表示して失敗終了し、ファイル・Git・リモートを変更しません。以前のaliasやショートカットも更新してください。
