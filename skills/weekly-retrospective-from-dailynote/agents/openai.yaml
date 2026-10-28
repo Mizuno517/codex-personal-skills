@@ -1,4 +1,4 @@
 interface:
   display_name: "Weekly Retrospective From DailyNote"
-  short_description: "Create evidence-linked YWT weekly reviews from Obsidian DailyNotes"
-  default_prompt: "Use $weekly-retrospective-from-dailynote to draft an evidence-linked weekly YWT retrospective from my Obsidian DailyNote files."
+  short_description: "Review weekly evidence and reconcile next-week priorities"
+  default_prompt: "Use $weekly-retrospective-from-dailynote to create an evidence-linked weekly YWT review, reconcile project and task status with last week’s T, and choose next-week priorities."
