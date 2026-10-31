@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -38,9 +39,17 @@ class LocalSkillWorkflowTests(unittest.TestCase):
         return result
 
     def snapshot(self, base=None):
-        return {str(p.relative_to(base or self.root)):
-                (p.read_bytes(), p.stat().st_mode, p.stat().st_mtime_ns)
-                for p in (base or self.root).rglob('*') if p.is_file()}
+        result = {}
+        for path in (base or self.root).rglob('*'):
+            metadata = path.lstat()
+            if stat.S_ISLNK(metadata.st_mode):
+                value = ('symlink', os.readlink(path))
+            elif stat.S_ISREG(metadata.st_mode):
+                value = (path.read_bytes(), metadata.st_mode, metadata.st_mtime_ns)
+            else:
+                value = ('directory or special', metadata.st_mode)
+            result[str(path.relative_to(base or self.root))] = value
+        return result
 
     def local_file(self, name='extra.md'):
         return self.local / 'skills/alpha' / name
@@ -199,6 +208,162 @@ class LocalSkillWorkflowTests(unittest.TestCase):
             for args in ((), ('alpha',), ('--force-import',)):
                 result = self.run_command(script, *args, expected=1)
                 self.assertIn('Removed:', result.stderr)
+        self.assertEqual(self.snapshot(), before)
+
+    def audit(self, expected=0, env=None):
+        before = self.snapshot()
+        result = self.run_command('audit-local.sh', expected=expected, env=env)
+        self.assertEqual(self.snapshot(), before)
+        return result.stdout + result.stderr
+
+    def test_audit_equal_and_home_selection(self):
+        output = self.audit()
+        self.assertIn('一致=2', output)
+        self.assertIn(str(self.repo / 'skills'), output)
+        self.assertIn(str(self.local / 'skills'), output)
+        env = dict(self.env)
+        del env['CODEX_HOME']
+        self.audit(env=env)
+        self.audit(env=dict(self.env, CODEX_HOME=''))
+        override = self.root / 'override home'
+        shutil.copytree(self.local, override)
+        (override / 'skills/alpha/SKILL.md').write_text('different')
+        self.assertIn('差異あり: alpha', self.audit(1, dict(self.env, CODEX_HOME=str(override))))
+
+    def test_audit_changes_direction_binary_and_special_names(self):
+        (self.repo / 'skills/alpha/deleted.md').write_text('original only')
+        self.local_file('added.md').write_text('local only')
+        (self.repo / 'skills/alpha/data.bin').write_bytes(b'\x00old')
+        self.local_file('data.bin').write_bytes(b'\x00new')
+        self.local_file('line\nbreak.md').write_text('special filename')
+        output = self.audit(1)
+        for expected in ("削除: 'deleted.md'", "追加: 'added.md'", "変更: 'data.bin'",
+                         "追加: 'line\\nbreak.md'", '一致: beta', '差異あり=1'):
+            self.assertIn(expected, output)
+        self.assertNotIn('\x00', output)
+
+    def test_audit_mtime_permissions_and_ds_store_do_not_change_content(self):
+        path = self.local_file('SKILL.md')
+        os.utime(path, (1, 1))
+        path.chmod(0o600)
+        self.local_file('.DS_Store').write_text('ignored')
+        self.audit()
+
+    def test_audit_missing_skill_and_missing_installation(self):
+        shutil.rmtree(self.local / 'skills/alpha')
+        self.assertIn('未インストール: alpha', self.audit(1))
+        shutil.rmtree(self.local)
+        self.assertIn('未インストール=2', self.audit(1))
+
+    def test_audit_unmanaged_is_names_only_and_read_only(self):
+        unmanaged = self.local / 'skills/unmanaged'
+        unmanaged.mkdir()
+        (unmanaged / 'secret.txt').write_text('DO NOT DISPLAY')
+        (self.local / 'skills/linked-unmanaged').symlink_to(self.root / 'missing')
+        output = self.audit()
+        self.assertIn("'unmanaged'", output)
+        self.assertIn("'linked-unmanaged'", output)
+        self.assertNotIn('secret.txt', output)
+        self.assertNotIn('DO NOT DISPLAY', output)
+
+    def test_audit_invalid_catalog(self):
+        for content in ('', 'beta\nalpha\n', 'alpha\nalpha\n', '../escape\n'):
+            (self.repo / 'managed-skills.txt').write_text(content)
+            self.assertIn('エラー:', self.audit(2))
+
+    def test_audit_invalid_source_is_not_missing_installation(self):
+        shutil.rmtree(self.local / 'skills/alpha')
+        (self.repo / 'skills/alpha/SKILL.md').unlink()
+        output = self.audit(2)
+        self.assertIn('エラー: alpha:', output)
+        self.assertNotIn('未インストール: alpha', output)
+        self.assertIn('一致: beta', output)
+
+    def test_audit_invalid_installation_and_error_precedence(self):
+        (self.local / 'skills/alpha/SKILL.md').unlink()
+        shutil.rmtree(self.local / 'skills/beta')
+        output = self.audit(2)
+        self.assertIn('エラー: alpha:', output)
+        self.assertIn('未インストール: beta', output)
+        shutil.rmtree(self.local / 'skills/alpha')
+        (self.local / 'skills/alpha').write_text('not a directory')
+        self.audit(2)
+
+    def test_audit_roots_and_overlap(self):
+        self.audit(2, dict(self.env, CODEX_HOME=str(self.repo)))
+        self.audit(2, dict(self.env, CODEX_HOME=str(self.repo / 'skills/alpha')))
+        shutil.rmtree(self.local / 'skills')
+        (self.local / 'skills').write_text('not a directory')
+        self.audit(2)
+        self.audit(2, dict(self.env, CODEX_HOME=str(self.local / 'skills/nested')))
+
+    def test_audit_codex_home_and_source_root_symlinks(self):
+        alias = self.root / 'alias'
+        alias.symlink_to(self.local, target_is_directory=True)
+        self.audit(2, dict(self.env, CODEX_HOME=str(alias)))
+        source = self.repo / 'skills'
+        source.rename(self.repo / 'saved-skills')
+        source.symlink_to(self.repo / 'saved-skills', target_is_directory=True)
+        self.audit(2)
+
+    def test_audit_symlinks_rejected_without_following(self):
+        for base in (self.repo / 'skills/alpha', self.local / 'skills/alpha'):
+            for destination in (self.root / 'missing', self.repo / 'skills/beta'):
+                link = base / 'link'
+                link.symlink_to(destination)
+                self.assertIn('エラー: alpha:', self.audit(2))
+                link.unlink()
+            link = base / '.DS_Store'
+            link.symlink_to(self.root / 'missing')
+            self.audit(2)
+            link.unlink()
+        path = self.local / 'skills/alpha'
+        shutil.rmtree(path)
+        path.symlink_to(self.repo / 'skills/alpha', target_is_directory=True)
+        self.audit(2)
+        path.unlink()
+        path.symlink_to(self.root / 'missing')
+        self.audit(2)
+        path.unlink()
+        shutil.rmtree(self.local / 'skills')
+        (self.local / 'skills').symlink_to(self.repo / 'skills', target_is_directory=True)
+        self.audit(2)
+
+    def test_audit_empty_directories_and_type_changes(self):
+        self.local_file('empty').mkdir()
+        (self.repo / 'skills/alpha/type').write_text('file')
+        self.local_file('type').mkdir()
+        output = self.audit(1)
+        self.assertIn("追加: 'empty'", output)
+        self.assertIn("変更: 'type'", output)
+
+    def test_audit_unreadable_file_directory_and_catalog(self):
+        paths = (self.local_file('SKILL.md'), self.local / 'skills/alpha',
+                 self.repo / 'managed-skills.txt')
+        for path in paths:
+            before = self.snapshot()
+            mode = path.stat().st_mode
+            path.chmod(0)
+            try:
+                if os.access(path, os.R_OK):
+                    self.skipTest('Current user can read mode-000 files (e.g. root)')
+                # Snapshot cannot read these fixtures either; capture the command
+                # directly and verify mode/content after restoring access.
+                self.run_command('audit-local.sh', expected=2)
+                self.assertEqual(path.stat().st_mode & 0o777, 0)
+            finally:
+                path.chmod(mode)
+            self.assertEqual(self.snapshot(), before)
+
+    def test_audit_special_files_rejected(self):
+        os.mkfifo(self.local_file('pipe'))
+        # snapshot reads regular files only, so invoke directly to avoid the FIFO.
+        output = self.run_command('audit-local.sh', expected=2).stdout
+        self.assertIn('Unsupported file type', output)
+
+    def test_audit_arguments_rejected(self):
+        before = self.snapshot()
+        self.run_command('audit-local.sh', 'alpha', expected=2)
         self.assertEqual(self.snapshot(), before)
 
 
