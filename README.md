@@ -40,6 +40,8 @@ git diff --check
 
 ## 管理対象Skillを全件点検する
 
+ShellとPythonの処理・入出力・エラー条件は [全件点検コマンド仕様書](docs/audit-local-spec.md) を参照してください。
+
 Python 3が必要です。読み取り専用の全件点検は、実行したディレクトリによらず、このリポジトリの `managed-skills.txt` に登録されたSkillだけを比較します。
 
 ```sh
