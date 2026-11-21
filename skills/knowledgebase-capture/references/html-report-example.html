@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>会議メモの共有範囲を決める</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 1rem/1.75 system-ui, sans-serif;
+      overflow-wrap: anywhere;
+    }
+    .page {
+      --background: #101820;
+      --surface: #1a2632;
+      --text: #e5edf5;
+      --accent: #9bcaff;
+      --highlight: #243b50;
+      --border: #7790a5;
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--text);
+      color-scheme: dark;
+    }
+    #light-mode:checked + .page {
+      --background: var(--background);
+      --surface: #fff;
+      --text: #172333;
+      --accent: #174e86;
+      --highlight: #edf4fc;
+      --border: #54738c;
+      color-scheme: light;
+    }
+    #light-mode {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .theme-control {
+      display: block;
+      max-width: 48rem;
+      margin: auto;
+      padding: 1rem clamp(1rem, 5vw, 3rem) 0;
+    }
+    .theme-control label { cursor: pointer; text-decoration: underline; }
+    #light-mode:focus-visible + .page label {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    article {
+      max-width: 48rem;
+      margin: auto;
+      padding: 2rem clamp(1rem, 5vw, 3rem);
+      background: var(--surface);
+    }
+    h1, h2 { line-height: 1.35; }
+    h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+    a { color: var(--accent); }
+    :target { outline: 2px solid var(--accent); outline-offset: 3px; }
+    section + section, nav { margin-top: 2rem; }
+    .summary, blockquote {
+      margin-inline: 0;
+      padding: .5rem 1rem;
+      border-inline-start: .25rem solid var(--accent);
+      background: var(--highlight);
+    }
+    .summary dt { font-weight: bold; }
+    .summary dd { margin-inline-start: 0; margin-bottom: .5rem; }
+    figure { margin: 1.5rem 0; }
+    .diagram { text-align: center; }
+    .node {
+      margin: 0;
+      padding: .5rem;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      background: var(--background);
+    }
+    .branches {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .branches li {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: .25rem;
+    }
+    figcaption { margin-top: .5rem; }
+    table { width: 100%; border-collapse: collapse; }
+    caption { text-align: start; font-weight: bold; }
+    th, td {
+      padding: .4rem;
+      border: 1px solid var(--border);
+      text-align: start;
+      vertical-align: top;
+    }
+    thead { background: var(--highlight); }
+  </style>
+</head>
+<body>
+  <input type="checkbox" id="light-mode">
+  <div class="page">
+    <div class="theme-control"><label for="light-mode">ライトモード</label></div>
+  <main>
+    <article>
+      <header>
+        <h1>会議メモの共有範囲を決める</h1>
+        <p>架空の資料を使ったHTMLレポートの見本</p>
+        <p>作成・更新 <time datetime="2026-11-15">2026年11月15日</time></p>
+      </header>
+
+      <section class="summary" aria-labelledby="summary">
+        <h2 id="summary">要約</h2>
+        <dl>
+          <dt>問い</dt>
+          <dd>チームの会議メモを参加者以外にも共有するには、何を切り分ければよいか。</dd>
+          <dt>結論</dt>
+          <dd>決定事項はチームに共有し、個別相談の記録は参加者だけに共有する案を採る。<a href="#source-memo">出典1</a></dd>
+          <dt>適用条件</dt>
+          <dd>共有先ごとに閲覧権限を設定できるチーム内での運用を想定する。</dd>
+        </dl>
+      </section>
+
+      <nav aria-label="目次">
+        <h2>目次</h2>
+        <ul>
+          <li><a href="#rationale">判断理由</a></li>
+          <li><a href="#sharing">共有先の比較</a></li>
+          <li><a href="#trial">試行手順と未確認事項</a></li>
+          <li><a href="#sources">出典</a></li>
+        </ul>
+      </nav>
+
+      <section aria-labelledby="rationale">
+        <h2 id="rationale">判断理由</h2>
+        <p>想定したチームでは、決定事項は欠席者にも必要だが、個別相談は参加者内で扱う方針がある。<a href="#source-memo">出典1</a></p>
+        <blockquote>
+          <p>決定事項は欠席者にも共有する。個別相談の記録は参加者内にとどめる。</p>
+        </blockquote>
+        <p>引用元 <a href="#source-memo">出典1「共有方針メモ」</a></p>
+        <p>この方針から、共有先に合わせて記録を分ければ、欠席者も決定事項を確認できると考えた。</p>
+
+        <figure>
+          <div class="diagram" role="group" aria-label="会議メモの共有先">
+            <p class="node">共有する内容</p>
+            <ul class="branches">
+              <li><span><span aria-hidden="true">↓</span> 決定事項</span><p class="node">チームに共有</p></li>
+              <li><span><span aria-hidden="true">↓</span> 個別相談</span><p class="node">参加者に共有</p></li>
+            </ul>
+          </div>
+          <figcaption>図1　<a href="#source-sketch">出典2の図案</a>から、分岐ラベルと共有先を再構成した。</figcaption>
+        </figure>
+      </section>
+
+      <section aria-labelledby="sharing">
+        <h2 id="sharing">共有先の比較</h2>
+        <table>
+          <caption>記録の種類ごとの共有範囲案</caption>
+          <thead>
+            <tr><th scope="col">記録</th><th scope="col">共有先</th><th scope="col">判断理由</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">決定事項</th><td>チーム</td><td>欠席者も対応を確認できる。</td></tr>
+            <tr><th scope="row">個別相談</th><td>参加者</td><td>当事者間で経緯を確認できる。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="trial">
+        <h2 id="trial">試行手順と未確認事項</h2>
+        <p>共有先ごとに閲覧権限を設定できる場合は、次の手順で試す。</p>
+        <ol>
+          <li>会議メモを決定事項と個別相談に分ける。</li>
+          <li>共有前に、それぞれの閲覧権限を確認する。</li>
+          <li>決定事項をチームに、個別相談を参加者に共有する。</li>
+        </ol>
+        <p>利用する共有ツールでの権限設定と、試行後に欠席者が必要な情報を得られたかは未確認。</p>
+      </section>
+
+      <section aria-labelledby="sources">
+        <h2 id="sources">出典</h2>
+        <ol>
+          <li id="source-memo"><cite>共有方針メモ</cite>（見本用の架空資料）。決定事項と個別相談の共有範囲を定めたメモ。</li>
+          <li id="source-sketch"><cite>共有先の図案</cite>（見本用の架空資料）。「決定事項 → チーム」「個別相談 → 参加者」の二つの分岐を示した図案。</li>
+        </ol>
+      </section>
+    </article>
+  </main>
+  </div>
+</body>
+</html>
