@@ -8,27 +8,64 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #f3f6fa;
-      color: #172333;
       font: 1rem/1.75 system-ui, sans-serif;
       overflow-wrap: anywhere;
+    }
+    .page {
+      --background: #101820;
+      --surface: #1a2632;
+      --text: #e5edf5;
+      --accent: #9bcaff;
+      --highlight: #243b50;
+      --border: #7790a5;
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--text);
+      color-scheme: dark;
+    }
+    #light-mode:checked + .page {
+      --background: var(--background);
+      --surface: #fff;
+      --text: #172333;
+      --accent: #174e86;
+      --highlight: #edf4fc;
+      --border: #54738c;
+      color-scheme: light;
+    }
+    #light-mode {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .theme-control {
+      display: block;
+      max-width: 48rem;
+      margin: auto;
+      padding: 1rem clamp(1rem, 5vw, 3rem) 0;
+    }
+    .theme-control label { cursor: pointer; text-decoration: underline; }
+    #light-mode:focus-visible + .page label {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
     }
     article {
       max-width: 48rem;
       margin: auto;
       padding: 2rem clamp(1rem, 5vw, 3rem);
-      background: #fff;
+      background: var(--surface);
     }
     h1, h2 { line-height: 1.35; }
     h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
-    a { color: #174e86; }
-    :target { outline: 2px solid #174e86; outline-offset: 3px; }
+    a { color: var(--accent); }
+    :target { outline: 2px solid var(--accent); outline-offset: 3px; }
     section + section, nav { margin-top: 2rem; }
     .summary, blockquote {
       margin-inline: 0;
       padding: .5rem 1rem;
-      border-inline-start: .25rem solid #174e86;
-      background: #edf4fc;
+      border-inline-start: .25rem solid var(--accent);
+      background: var(--highlight);
     }
     .summary dt { font-weight: bold; }
     .summary dd { margin-inline-start: 0; margin-bottom: .5rem; }
@@ -37,9 +74,9 @@
     .node {
       margin: 0;
       padding: .5rem;
-      border: 1px solid #54738c;
+      border: 1px solid var(--border);
       border-radius: .4rem;
-      background: #f3f6fa;
+      background: var(--background);
     }
     .branches {
       display: grid;
@@ -59,14 +96,17 @@
     caption { text-align: start; font-weight: bold; }
     th, td {
       padding: .4rem;
-      border: 1px solid #bac8d7;
+      border: 1px solid var(--border);
       text-align: start;
       vertical-align: top;
     }
-    thead { background: #edf4fc; }
+    thead { background: var(--highlight); }
   </style>
 </head>
 <body>
+  <input type="checkbox" id="light-mode">
+  <div class="page">
+    <div class="theme-control"><label for="light-mode">ライトモード</label></div>
   <main>
     <article>
       <header>
@@ -152,5 +192,6 @@
       </section>
     </article>
   </main>
+  </div>
 </body>
 </html>
