@@ -40,7 +40,7 @@ def optional_directory(path):
                 ancestor = ancestor.parent
 
 
-def inventory(root):
+def inventory(root, *, check_executable=False, require_skill=True):
     directory(root)
     result = {}
 
@@ -62,13 +62,25 @@ def inventory(root):
                     for chunk in iter(lambda: stream.read(1024 * 1024), b''):
                         digest.update(chunk)
                 result[relative] = ('file', digest.digest())
+                if check_executable:
+                    result[relative] += (mode & 0o111,)
             else:
                 raise ValueError(f"Unsupported file type: {quoted(path)}")
 
     visit(root)
-    if result.get('SKILL.md', (None,))[0] != 'file':
+    if require_skill and result.get('SKILL.md', (None,))[0] != 'file':
         raise ValueError(f"Missing regular SKILL.md: {quoted(root)}")
     return result
+
+
+def differences(before, after):
+    for path in sorted(before.keys() | after.keys()):
+        if path not in before:
+            yield '追加', path
+        elif path not in after:
+            yield '削除', path
+        elif before[path] != after[path]:
+            yield '変更', path
 
 
 def catalog(path):
@@ -125,14 +137,7 @@ def audit():
                 changes = []
             else:
                 installed = inventory(installed_path)
-                changes = []
-                for path in sorted(original.keys() | installed.keys()):
-                    if path not in original:
-                        changes.append(('追加', path))
-                    elif path not in installed:
-                        changes.append(('削除', path))
-                    elif original[path] != installed[path]:
-                        changes.append(('変更', path))
+                changes = list(differences(original, installed))
                 status = '差異あり' if changes else '一致'
             counts[status] += 1
             print(f"{status}: {name}")

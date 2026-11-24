@@ -54,6 +54,183 @@ class LocalSkillWorkflowTests(unittest.TestCase):
     def local_file(self, name='extra.md'):
         return self.local / 'skills/alpha' / name
 
+    def test_install_preview_and_selected_replacement(self):
+        source = self.repo / 'skills/alpha'
+        self.local_file('SKILL.md').write_text('# alpha\nlocal only\n')
+        self.local_file().write_text('obsolete\n')
+        (source / 'new.md').write_text('new\n')
+        before = self.snapshot()
+        output = self.run_command('install.sh', '--dry-run', 'alpha').stdout
+        self.assertIn('-local only', output)
+        self.assertIn("削除: 'extra.md'", output)
+        self.assertIn("追加: 'new.md'", output)
+        self.assertEqual(self.snapshot(), before)
+        self.run_command('install.sh', 'alpha')
+        self.assertEqual(self.local_file('SKILL.md').read_bytes(), (source / 'SKILL.md').read_bytes())
+        self.assertFalse(self.local_file().exists())
+        self.assertEqual(self.local_file('new.md').read_text(), 'new\n')
+        after = self.snapshot()
+        self.run_command('install.sh', 'alpha')
+        self.assertEqual(self.snapshot(), after)
+
+    def test_install_missing_root_executable_permissions_and_unmanaged(self):
+        home = self.root / 'new codex home'
+        env = dict(self.env, CODEX_HOME=str(home))
+        script = self.repo / 'skills/alpha/tool'
+        script.write_text('tool')
+        script.chmod(0o755)
+        self.run_command('install.sh', '--dry-run', env=env)
+        self.assertFalse(home.exists())
+        (home / 'skills/.system').mkdir(parents=True)
+        self.run_command('install.sh', env=env)
+        installed_tool = home / 'skills/alpha/tool'
+        self.assertEqual(installed_tool.stat().st_mode & 0o111, 0o111)
+        self.assertTrue((home / 'skills/beta/SKILL.md').is_file())
+        self.assertTrue((home / 'skills/.system').is_dir())
+
+    def test_install_rejects_unsafe_paths_and_active_transaction(self):
+        self.run_command('install.sh', '../alpha', expected=1)
+        self.run_command('install.sh', env=dict(self.env, CODEX_HOME=str(self.repo)), expected=1)
+        self.local_file().symlink_to(self.repo / 'skills/alpha/SKILL.md')
+        self.run_command('install.sh', 'alpha', expected=1)
+        self.local_file().unlink()
+        lock = self.local / 'skills/.codex-skills-install'
+        lock.mkdir()
+        before = self.snapshot()
+        self.run_command('install.sh', expected=1)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_install_failure_preserves_existing_skill(self):
+        for stage, fault in {
+            'copy': """
+def copy(*args, **kwargs):
+    args[1].mkdir()
+    raise OSError('injected copy failure')
+installer.shutil.copytree = copy
+""",
+            'concurrent': """
+original = installer.shutil.copytree
+def copy(*args, **kwargs):
+    import subprocess
+    competing = subprocess.run([destination.parents[2] / 'repo with spaces/scripts/install.sh'],
+                               capture_output=True, text=True)
+    assert competing.returncode == 1 and 'recovery required' in competing.stderr
+    raise OSError('stop after checking competing process')
+installer.shutil.copytree = copy
+""",
+            'candidate': """
+original = installer.shutil.copytree
+def copy(*args, **kwargs):
+    original(*args, **kwargs)
+    (args[1] / 'SKILL.md').write_text('corrupt candidate')
+installer.shutil.copytree = copy
+""",
+            'rename': """
+original = Path.rename
+def rename(path, target):
+    if path.name == 'candidate':
+        raise OSError('injected rename failure')
+    return original(path, target)
+Path.rename = rename
+""",
+            'verify': """
+original = installer.snapshot
+def snapshot(path, **kwargs):
+    if path.name == 'alpha' and kwargs.get('source') and path.parent == destination:
+        raise OSError('injected verification failure')
+    return original(path, **kwargs)
+installer.snapshot = snapshot
+""",
+        }.items():
+            with self.subTest(stage=stage):
+                self.local_file().write_text('original\n')
+                before = self.snapshot()
+                setup = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv.pop(1))
+destination = Path(sys.argv.pop(1)).resolve()
+import install_skills as installer
+"""
+                result = subprocess.run(
+                    ['python3', '-B', '-c', setup + fault + '\nsys.exit(installer.main())',
+                     str(self.repo / 'scripts/lib'), str(self.local / 'skills')],
+                    env=self.env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn('未処理: beta', result.stdout)
+                if stage in ('rename', 'verify'):
+                    self.assertIn('復元済み: alpha', result.stdout)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_install_batch_keeps_previous_skill_on_interrupt(self):
+        (self.repo / 'managed-skills.txt').write_text('alpha\nbeta\ngamma\n')
+        gamma = self.repo / 'skills/gamma'
+        gamma.mkdir()
+        (gamma / 'SKILL.md').write_text('---\nname: gamma\ndescription: Fixture\n---\n')
+        self.local_file().write_text('remove after successful alpha\n')
+        beta = self.local / 'skills/beta/SKILL.md'
+        beta.write_text('preserve beta\n')
+        script = """
+import os
+from pathlib import Path
+import signal
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+import install_skills as installer
+
+original = Path.rename
+def rename(path, target):
+    renamed = original(path, target)
+    if path.name == 'candidate' and target.name == 'beta':
+        os.kill(os.getpid(), signal.SIGTERM)
+    return renamed
+Path.rename = rename
+sys.exit(installer.main())
+"""
+        result = subprocess.run(
+            ['python3', '-B', '-c', script, str(self.repo / 'scripts/lib')],
+            env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('反映済み: alpha', result.stdout)
+        self.assertIn('復元済み: beta', result.stdout)
+        self.assertIn('未処理: gamma', result.stdout)
+        self.assertFalse(self.local_file().exists())
+        self.assertEqual(beta.read_text(), 'preserve beta\n')
+        self.assertFalse((self.local / 'skills/gamma').exists())
+        self.assertFalse((self.local / 'skills/.codex-skills-install').exists())
+
+    def test_install_forced_exit_leaves_original_in_backup(self):
+        self.local_file().write_text('preserve original\n')
+        script = """
+import os
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+import install_skills as installer
+
+original = Path.rename
+def rename(path, target):
+    renamed = original(path, target)
+    if target.name == 'backup':
+        os._exit(77)
+    return renamed
+Path.rename = rename
+sys.exit(installer.main())
+"""
+        result = subprocess.run(
+            ['python3', '-B', '-c', script, str(self.repo / 'scripts/lib'), 'alpha'],
+            env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 77, result.stdout + result.stderr)
+        transaction = self.local / 'skills/.codex-skills-install'
+        backup = transaction / 'alpha/backup'
+        self.assertEqual((backup / 'extra.md').read_text(), 'preserve original\n')
+        before = self.snapshot()
+        self.run_command('install.sh', 'alpha', expected=1)
+        self.assertEqual(self.snapshot(), before)
+        backup.rename(self.local / 'skills/alpha')
+        shutil.rmtree(transaction)
+        self.assertEqual(self.local_file().read_text(), 'preserve original\n')
+
     def test_diff_equal_changed_and_read_only(self):
         before = self.snapshot()
         self.run_command('diff-local.sh', 'alpha')
