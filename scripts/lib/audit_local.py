@@ -83,12 +83,29 @@ def catalog(path):
     return names
 
 
+# Each target maps to the environment variable and default of its home directory.
+TARGETS = {
+    'codex': ('CODEX_HOME', '.codex'),
+    'claude': ('CLAUDE_CONFIG_DIR', '.claude'),
+}
+
+
+def parse_target(args):
+    if not args:
+        return 'codex'
+    if len(args) == 2 and args[0] == '--target' and args[1] in TARGETS:
+        return args[1]
+    return None
+
+
 def audit():
-    if len(sys.argv) != 1:
-        print('Usage: audit-local.sh', file=sys.stderr)
+    target_name = parse_target(sys.argv[1:])
+    if target_name is None:
+        print('Usage: audit-local.sh [--target codex|claude]', file=sys.stderr)
         return 2
+    variable, default = TARGETS[target_name]
     repo = Path(__file__).resolve().parents[2]
-    home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').absolute()
+    home = Path(os.environ.get(variable) or Path.home() / default).absolute()
     source = repo / 'skills'
     target = home / 'skills'
     print(f"比較元（正本）: {quoted(source)}")
@@ -98,7 +115,7 @@ def audit():
         directory(source)
         # A missing installation root means all valid source skills are absent.
         if home.is_symlink() or target.is_symlink():
-            raise ValueError('CODEX_HOME and skills must not be symlinks')
+            raise ValueError(f'{variable} and skills must not be symlinks')
         print(f"比較先（実体パス）: {quoted(target.resolve())}")
         optional_directory(home)
         target_exists = optional_directory(target)
