@@ -90,9 +90,41 @@ skills ページは、frontmatterの部分を要約経由で確認しており�
 | 記録（指定なし・複数） | Aの当日のマージ（インストール未実施を明記）、Bの作成・検証、Bの次の作業の3行だけを追記。C・Aの過去作業・Dの複製は除外。結果がないE・Gと読めないHは記録しなかった。元の全行（末尾空白・未コミット行を含む）が順序どおり残り、`git diff --check -- <file>` は成功した。 |
 | 再処理 | 保存後の本文と照合し、新しい事実がないため書き込みをしない判断。 |
 
+## インストールと自動発動の確認（2026-11-29追記）
+
+PR #83 のマージ後、ユーザーの依頼でClaude Code側へインストールし、別のセッションで発動を確認した。
+
+### インストール
+
+- `CODEX_HOME="$HOME/.claude" ./scripts/audit-local.sh` で事前に点検した。差異があった `notes-to-tasknotes` と `weekly-retrospective-from-dailynote` は、PR #83 で変えた行だけの違いだった（`diff-local.sh` で確認）。
+- `install.sh` はカタログの全Skillを入れるため、これまでClaude Code側になかった `hatch-pet` まで追加される。そこで、スクリプトと同じ方法（削除してからコピー）で `claude-worklog-to-dailynote`、`notes-to-tasknotes`、`weekly-retrospective-from-dailynote` の3件だけを `~/.claude/skills` に入れた。
+- インストール後の点検: `一致=18, 差異あり=0, 未インストール=1（hatch-pet）, エラー=0`。
+
+### 自動発動（受け入れ条件2）
+
+Claude Code 2.1.332 の `claude -p` で、一時Vault（`AGENTS.md` と空のDailyNoteだけ）を作業ディレクトリにして実行した。どの依頼文でもSkill名は指定していない。最初の4件は `Edit`・`Write`・`Bash`・`NotebookEdit` を禁止して実行した。
+
+| 依頼文 | 発動したSkill | 結果 |
+| --- | --- | --- |
+| 今日の作業を記録して | `claude-worklog-to-dailynote` | 履歴の読み取りが許可されず、編集せずに停止 |
+| このチャットを記録して | `claude-worklog-to-dailynote` | 現在の会話に記録できる作業がないと判断し、編集なし |
+| Claude Codeでやった今日の作業をデイリーノートに反映する案だけ見せて | `claude-worklog-to-dailynote` | 提案のみとして扱い、根拠が集まらないため案を出さずに停止。編集なし |
+| 今日のCodexの作業をDailyNoteに記録して | `codex-worklog-to-dailynote` | Codexの履歴ツールがないため、編集せずに停止 |
+
+4件とも、DailyNoteのハッシュは実行前と一致した。
+
+### 記録までの通し実行
+
+「今日の作業を記録して。タイムゾーンはAsia/Tokyo。」を、`--permission-mode acceptEdits`、`--add-dir` で履歴とSkillのディレクトリを追加、`Bash(python3:*)` と `Bash(date:*)` を許可した状態で実行した。
+
+- `claude-worklog-to-dailynote` が発動し、`references/history.md` を読んだ。そのあと `session_digest.py --list --date 2026-11-29 --utc-offset +09:00` で当日のセッションを一覧し、対象を `--session` で要約した。結果の確認が必要な箇所はJSONLを直接読んだ。
+- 一時Vaultの2項目に、当日（00:00〜00:04）の作業として「今日進んだこと」3行、「気づき・次に試すこと」4行を追記した。既存の行は変わらず、試験用Gitでの `git diff --check` も成功した。
+- 実際の会話履歴を読んだため、追記の内容はこのセッションの当日分（PR #83 のマージ確認、インストール、発動の試験）だった。
+- 気づいた点: 追記のうち「点検は19件の検証に合格」は、validatorの件数とaudit-localの件数を1文に混ぜた表現だった。事実の誤りではないが、改善の余地がある。
+
 ## 未検証の範囲
 
-- **自動発動**: 「今日の作業を記録して」「このチャットを記録して」でSkillが選ばれるかは未検証。Skillはまだインストールしておらず（インストールは依頼外）、独立したセッションで試していないため。受け入れ条件2のうち、発動の確認は残っている。
+- **自動発動の再現性**: 各依頼文を1回ずつ試しただけで、同じ依頼文を繰り返した発動率は測っていない。
 - **実Vaultへの記録**: 実施していない。実Vaultを試験で編集しないため。
 - **独立したモデルによる実行**: 手順実行はSkillを書いたこのセッションが行ったもので、ベースラインとの比較もしていない。
 - **その他**: 編集直前の変更、未作成ノート、項目欠落、対象が曖昧なケースは今回実行していない。会話圧縮後の履歴、Windows・Linuxでの保存場所、Obsidianでの表示も確認していない。
