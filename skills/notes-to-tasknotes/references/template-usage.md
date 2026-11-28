@@ -1,6 +1,6 @@
 # TaskNote生成テンプレートのドラフト
 
-新規TaskNoteの構成を揃えるためのたたき台として [../assets/tasknote-template.md](../assets/tasknote-template.md) を使う。これはCodexが内容を埋めるための雛形であり、TaskNotes・Templaterなどのテンプレートエンジンに登録するファイルではない。実Vaultのテンプレートと設定がある場合はそちらを優先し、既存タスクへの追記では本文全体へ再適用しない。
+新規TaskNoteの構成を揃えるためのたたき台として [../assets/tasknote-template.md](../assets/tasknote-template.md) を使う。これはエージェントが内容を埋めるための雛形であり、TaskNotes・Templaterなどのテンプレートエンジンに登録するファイルではない。実Vaultのテンプレートと設定がある場合はそちらを優先し、既存タスクへの追記では本文全体へ再適用しない。
 
 適用前に [vault-profile.md](vault-profile.md) と現在のVault設定を確認する。テンプレートを埋めた具体案はまずチャットに提示し、その案に対するユーザー承認後だけ保存する。起票依頼だけでは保存せず、承認待ちの仮ファイルも作らない。重複照合、承認範囲、保存後の検証はSKILL.mdに従う。
 
