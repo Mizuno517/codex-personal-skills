@@ -53,7 +53,7 @@ tags:
 status: learning
 created: YYYY-MM-DD
 updated: YYYY-MM-DDTHH:mm
-source_type: Codex一問一答
+source_type: AI一問一答
 incorrect_questions: 0
 ---
 ```
