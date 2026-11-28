@@ -1,6 +1,6 @@
-# Codex Personal Skills
+# Personal Agent Skills
 
-個人で管理するカスタム Codex skills の正本リポジトリです。通常は `skills/<name>/` を編集し、検証した内容をローカルへインストールします。
+Codex と Claude Code で使う、個人で管理するカスタムSkillの正本リポジトリです。通常は `skills/<name>/` を編集し、検証した内容をローカルへインストールします。
 
 ## 管理対象
 
@@ -16,7 +16,7 @@ sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' managed-skills.txt
 
 1. `git status --short` で既存変更を確認し、保持します。
 2. mainを更新する場合は `git pull --ff-only origin main` を実行します。
-3. `git switch -c codex/<topic>` で作業ブランチを作成し、リポジトリ側のSkillを編集します。
+3. 作業ブランチを作成し、リポジトリ側のSkillを編集します。ブランチ名はCodexなら `codex/<topic>`、Claude Codeなら `claude/<topic>` とします。
 4. [AGENTS.md](AGENTS.md) と [Skillレビューの運用](docs/skill-review.md) に従ってレビュー・検証します。
 5. 依頼に関係する差分だけをcommitし、push・PR作成は明示的な依頼がある場合に行います。
 
@@ -37,6 +37,17 @@ git diff --check
 ```
 
 カタログに登録された全Skillを `${CODEX_HOME:-$HOME/.codex}/skills` へコピーします。既存の同名Skillディレクトリを置換するため、ローカルだけの変更がある場合は、先に下記の差分確認・取り込みを行ってください。管理対象外のSkillは変更しません。
+
+### Claude Codeへインストールする
+
+スクリプトのインストール先は現在Codex用に固定されています。Claude Code用の切り替えは [#76](https://github.com/Mizuno517/codex-personal-skills/issues/76) で対応予定です。それまでは `CODEX_HOME` にClaude Codeの設定ディレクトリを指定すると、`~/.claude/skills` を対象にできます。差分確認・取り込み・全件点検も同じ指定で使えます。
+
+```sh
+CODEX_HOME="$HOME/.claude" ./scripts/audit-local.sh
+CODEX_HOME="$HOME/.claude" ./scripts/install.sh
+```
+
+この方法ではカタログの全Skillを入れるため、Codex固有の `hatch-pet` もClaude Code側へコピーされます。`agents/openai.yaml` はCodex向けの表示用メタデータで、Claude Codeでは使われません。
 
 ## 管理対象Skillを全件点検する
 
