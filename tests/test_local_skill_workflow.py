@@ -30,6 +30,8 @@ class LocalSkillWorkflowTests(unittest.TestCase):
                 (path / 'SKILL.md').write_text(
                     f'---\nname: {name}\ndescription: Fixture skill\n---\n# {name}\n')
         self.env = dict(os.environ, HOME=str(self.home), CODEX_HOME=str(self.local))
+        # Keep the caller's Claude Code configuration out of every test.
+        self.env.pop('CLAUDE_CONFIG_DIR', None)
 
     def run_command(self, script, *args, expected=0, env=None):
         result = subprocess.run(
@@ -365,6 +367,172 @@ class LocalSkillWorkflowTests(unittest.TestCase):
         before = self.snapshot()
         self.run_command('audit-local.sh', 'alpha', expected=2)
         self.assertEqual(self.snapshot(), before)
+
+    def make_claude_home(self, path=None):
+        path = path or self.root / 'claude config'
+        shutil.copytree(self.local / 'skills', path / 'skills')
+        return path
+
+    def test_install_default_target_is_codex(self):
+        shutil.rmtree(self.local)
+        claude = self.home / '.claude'
+        result = self.run_command('install.sh')
+        self.assertIn(str(self.local / 'skills'), result.stdout)
+        self.assertTrue((self.local / 'skills/alpha/SKILL.md').is_file())
+        self.assertFalse(claude.exists())
+
+    def test_install_claude_target_and_home_fallback(self):
+        unmanaged = self.local / 'skills/unmanaged'
+        unmanaged.mkdir()
+        codex_before = self.snapshot(self.local)
+        claude = self.root / 'claude config'
+        (claude / 'skills/custom').mkdir(parents=True)
+        (claude / 'skills/alpha').mkdir()
+        (claude / 'skills/alpha/stale.md').write_text('replace me')
+        env = dict(self.env, CLAUDE_CONFIG_DIR=str(claude))
+        result = self.run_command('install.sh', '--target', 'claude', env=env)
+        self.assertIn(str(claude / 'skills'), result.stdout)
+        self.assertEqual(sorted(p.name for p in (claude / 'skills').iterdir()),
+                         ['alpha', 'beta', 'custom'])
+        self.assertFalse((claude / 'skills/alpha/stale.md').exists())
+        self.assertEqual(self.snapshot(self.local), codex_before)
+        self.run_command('install.sh', '--target', 'claude', env=dict(self.env, CLAUDE_CONFIG_DIR=''))
+        self.assertTrue((self.home / '.claude/skills/beta/SKILL.md').is_file())
+
+    def test_claude_target_diff_import_and_audit(self):
+        claude = self.make_claude_home()
+        env = dict(self.env, CLAUDE_CONFIG_DIR=str(claude))
+        self.run_command('diff-local.sh', '--target', 'claude', 'alpha', env=env)
+        self.assertIn('一致=2', self.run_command('audit-local.sh', '--target', 'claude', env=env).stdout)
+        (claude / 'skills/alpha/extra.md').write_text('from claude\n')
+        before = self.snapshot()
+        result = self.run_command('diff-local.sh', '--target', 'claude', 'alpha', expected=1, env=env)
+        self.assertIn(str(claude / 'skills/alpha'), result.stdout)
+        self.assertIn('extra.md', result.stdout)
+        # The default target still compares with the unchanged Codex copy.
+        self.run_command('diff-local.sh', 'alpha', env=env)
+        output = self.run_command('audit-local.sh', '--target', 'claude', expected=1, env=env).stdout
+        self.assertIn(str(claude / 'skills'), output)
+        self.assertIn("追加: 'extra.md'", output)
+        self.assertEqual(self.snapshot(), before)
+        self.run_command('audit-local.sh', env=env)
+        self.run_command('import-local.sh', '--target', 'claude', 'alpha', env=env)
+        self.assertEqual((self.repo / 'skills/alpha/extra.md').read_text(), 'from claude\n')
+        self.assertFalse(self.local_file().exists())
+
+    def test_claude_target_home_fallback(self):
+        claude = self.make_claude_home(self.home / '.claude')
+        (claude / 'skills/alpha/SKILL.md').write_text('different')
+        self.run_command('diff-local.sh', '--target', 'claude', 'alpha', expected=1)
+        self.assertIn('差異あり: alpha', self.run_command(
+            'audit-local.sh', '--target', 'claude', expected=1).stdout)
+
+    def test_invalid_target_does_not_modify_files(self):
+        before = self.snapshot()
+        for args in (('--target',), ('--target', 'chatgpt'), ('--target', ''),
+                     ('--target', 'Claude'), ('--target=claude',), ('--target', 'claude', 'extra')):
+            self.run_command('install.sh', *args, expected=1)
+            self.run_command('audit-local.sh', *args, expected=2)
+            for script in ('diff-local.sh', 'import-local.sh'):
+                self.run_command(script, *args, 'alpha', expected=2)
+        self.run_command('diff-local.sh', 'alpha', '--target', 'claude', expected=2)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_claude_target_overlap_is_rejected(self):
+        before = self.snapshot()
+        for home in (self.repo, self.repo / 'skills/alpha', self.repo / 'skills/alpha/missing/nested'):
+            env = dict(self.env, CLAUDE_CONFIG_DIR=str(home))
+            self.run_command('install.sh', '--target', 'claude', expected=1, env=env)
+            self.run_command('audit-local.sh', '--target', 'claude', expected=2, env=env)
+            for script in ('diff-local.sh', 'import-local.sh'):
+                self.run_command(script, '--target', 'claude', 'alpha', expected=2, env=env)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_install_rejects_overlap_and_file_targets(self):
+        blocker = self.root / 'blocker'
+        blocker.write_text('not a directory')
+        before = self.snapshot()
+        escape = f'{self.root}/missing/../{self.repo.name}'
+        for home in (self.repo, self.repo / 'skills/beta/nested', blocker, blocker / 'child', escape):
+            self.run_command('install.sh', expected=1, env=dict(self.env, CODEX_HOME=str(home)))
+        self.assertEqual(self.snapshot(), before)
+
+    def assert_all_commands_reject_home(self, variable, home, target=(), **extra):
+        env = dict(self.env, **{variable: str(home)}, **extra)
+        before = self.snapshot(self.repo)
+        self.run_command('install.sh', *target, expected=1, env=env)
+        self.run_command('audit-local.sh', *target, expected=2, env=env)
+        for script in ('diff-local.sh', 'import-local.sh'):
+            for name in ('alpha', 'beta'):
+                self.run_command(script, *target, name, expected=2, env=env)
+        self.assertEqual(self.snapshot(self.repo), before)
+
+    def test_case_insensitive_alias_of_repository_is_rejected(self):
+        alias = self.repo.with_name(self.repo.name.swapcase())
+        if not alias.exists():
+            self.skipTest('Filesystem is case-sensitive')
+        self.assert_all_commands_reject_home('CODEX_HOME', alias)
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', alias, ('--target', 'claude'))
+
+    def test_parent_of_symlink_is_resolved_physically(self):
+        # Logically "a/link/.." is "a", but the kernel resolves it to the
+        # parent of "b", so the path really points at the repository.
+        (self.root / 'b').mkdir()
+        (self.root / 'a').mkdir()
+        (self.root / 'a/link').symlink_to(self.root / 'b', target_is_directory=True)
+        shutil.copytree(self.repo / 'skills', self.root / 'a' / self.repo.name / 'skills')
+        home = f'{self.root}/a/link/../{self.repo.name}'
+        self.assert_all_commands_reject_home('CODEX_HOME', home)
+
+    def test_installation_root_nested_in_repository_skill_is_rejected(self):
+        nested = self.repo / 'skills/alpha'
+        shutil.copytree(self.local / 'skills/beta', nested / 'skills/beta')
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', nested, ('--target', 'claude'))
+
+    def test_cdpath_does_not_hide_overlap(self):
+        # Commands run in self.root, so this relative path is found via CDPATH too.
+        relative = f'{self.repo.name}/skills/beta/custom'
+        self.assert_all_commands_reject_home(
+            'CLAUDE_CONFIG_DIR', relative, ('--target', 'claude'), CDPATH=str(self.root))
+        self.assertFalse((self.repo / 'skills/beta/custom').exists())
+        # A valid relative installation still works with CDPATH set.
+        env = dict(self.env, CLAUDE_CONFIG_DIR='claude config', CDPATH=str(self.root))
+        (self.root / 'claude config').mkdir()
+        self.run_command('install.sh', '--target', 'claude', env=env)
+        self.run_command('diff-local.sh', '--target', 'claude', 'alpha', env=env)
+        self.assertTrue((self.root / 'claude config/skills/beta/SKILL.md').is_file())
+
+    def test_missing_parent_before_dot_dot_is_an_error(self):
+        home = f'{self.root}/missing/../{self.repo.name}'
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', home, ('--target', 'claude'))
+        result = self.run_command('audit-local.sh', '--target', 'claude', expected=2,
+                                  env=dict(self.env, CLAUDE_CONFIG_DIR=home))
+        self.assertIn('Missing path must not contain', result.stderr)
+        self.assertNotIn('未インストール', result.stdout)
+
+    def test_home_with_newline_in_name_keeps_working(self):
+        for variable, target in (('CODEX_HOME', ()), ('CLAUDE_CONFIG_DIR', ('--target', 'claude'))):
+            home = self.root / f'new\nline {variable}'
+            shutil.copytree(self.repo / 'skills', home / 'skills')
+            env = dict(self.env, **{variable: str(home)})
+            self.run_command('diff-local.sh', *target, 'alpha', env=env)
+            self.run_command('audit-local.sh', *target, env=env)
+            (home / 'skills/alpha/extra.md').write_text(f'from {variable}\n')
+            self.run_command('import-local.sh', *target, 'alpha', env=env)
+            self.assertEqual((self.repo / 'skills/alpha/extra.md').read_text(), f'from {variable}\n')
+            shutil.rmtree(home / 'skills')
+            self.run_command('install.sh', *target, env=env)
+            self.assertTrue((home / 'skills/beta/SKILL.md').is_file())
+
+    def test_broken_symlink_in_home_is_a_configuration_error(self):
+        broken = self.root / 'broken'
+        broken.symlink_to(self.root / 'nowhere', target_is_directory=True)
+        for home in (broken / 'conf', broken):
+            self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', home, ('--target', 'claude'))
+            result = self.run_command('audit-local.sh', '--target', 'claude', expected=2,
+                                      env=dict(self.env, CLAUDE_CONFIG_DIR=str(home)))
+            self.assertIn('エラー:', result.stderr)
+            self.assertNotIn('未インストール', result.stdout)
 
 
 if __name__ == '__main__':

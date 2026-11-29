@@ -40,18 +40,30 @@ git diff --check
 ./scripts/install.sh
 ```
 
-カタログに登録された全Skillを `${CODEX_HOME:-$HOME/.codex}/skills` へコピーします。既存の同名Skillディレクトリを置換するため、ローカルだけの変更がある場合は、先に下記の差分確認・取り込みを行ってください。管理対象外のSkillは変更しません。
+カタログに登録された全Skillをインストール先へコピーします。既存の同名Skillディレクトリを置換するため、ローカルだけの変更がある場合は、先に下記の差分確認・取り込みを行ってください。管理対象外のSkillは変更しません。正本の `skills/` とインストール先が同一または包含関係になる指定は、検証やコピーの前にエラーにします。判定はパス文字列ではなくディレクトリの実体で行うため、大文字小文字だけが違うパスや、symlinkの後に `..` を含むパスも検出します。存在しないディレクトリの後に `..` が続くパス、途中にリンク先のないsymlinkがあるパス、実体を確定できないパスはエラーにします。シェルの `CDPATH` は無視します。
 
-### Claude Codeへインストールする
+### 対象エージェントを選ぶ（`--target`）
 
-スクリプトのインストール先は現在Codex用に固定されています。Claude Code用の切り替えは [#76](https://github.com/Mizuno517/codex-personal-skills/issues/76) で対応予定です。それまでは `CODEX_HOME` にClaude Codeの設定ディレクトリを指定すると、`~/.claude/skills` を対象にできます。差分確認・取り込み・全件点検も同じ指定で使えます。
+インストール・差分確認・取り込み・全件点検の各コマンドは、`--target codex|claude` で対象のインストール先を選べます。省略時は `codex` です。
+
+| `--target` | インストール先・比較先 |
+| --- | --- |
+| `codex`（既定） | `${CODEX_HOME:-$HOME/.codex}/skills` |
+| `claude` | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills` |
+
+環境変数が未設定または空文字のときは既定のディレクトリを使います。`--target` は他の引数より前に置きます。`codex`・`claude` 以外の値や `--target=claude` の形式はエラーです。
+
+CodexとClaude Codeの両方へ入れる場合は、2回実行します。
 
 ```sh
-CODEX_HOME="$HOME/.claude" ./scripts/audit-local.sh
-CODEX_HOME="$HOME/.claude" ./scripts/install.sh
+./scripts/install.sh
+./scripts/install.sh --target claude
+./scripts/audit-local.sh --target claude
 ```
 
-この方法ではカタログの全Skillを入れるため、Codex固有の `hatch-pet` もClaude Code側へコピーされます。`agents/openai.yaml` はCodex向けの表示用メタデータで、Claude Codeでは使われません。
+カタログの全Skillを両方へ入れます。エージェントごとに除外する仕組みはありません。必要になった場合は改めて検討します。カタログから外したSkillのコピーはインストールでは削除されず、全件点検で「管理対象外」として名前だけを表示します。`agents/openai.yaml` はCodex向けの表示用メタデータで、Claude Codeでは使われません。
+
+Claude Codeの公式資料では、個人用Skillの場所は `~/.claude/skills/<skill-name>/SKILL.md` です。`CLAUDE_CONFIG_DIR` は設定ディレクトリを変更する環境変数です。ただし、Skillの読み込み先も変わるとは明記されていません。`CLAUDE_CONFIG_DIR` を使う場合は、Claude Code側で `/skills` などを使ってSkillが読み込まれることを確認してください。
 
 ## 管理対象Skillを全件点検する
 
@@ -62,9 +74,10 @@ Python 3が必要です。読み取り専用の全件点検は、実行したデ
 ```sh
 ./scripts/audit-local.sh
 CODEX_HOME="/path/with spaces/codex" ./scripts/audit-local.sh
+./scripts/audit-local.sh --target claude
 ```
 
-比較元はリポジトリの `skills/`、比較先は `${CODEX_HOME:-$HOME/.codex}/skills` です。使用したパスと比較先の実体パスを表示します。各Skillを「一致」「差異あり」「未インストール」に分類し、最後に件数を集計します。インストール先のルート自体がなければ、正本が有効なSkillはすべて未インストールとします。管理対象外の項目は、リンク先やディレクトリ内を調べず、別枠で名前のみ表示します。
+比較元はリポジトリの `skills/`、比較先は `--target` で選んだインストール先です（既定は `${CODEX_HOME:-$HOME/.codex}/skills`）。使用したパスと比較先の実体パスを表示します。各Skillを「一致」「差異あり」「未インストール」に分類し、最後に件数を集計します。インストール先のルート自体がなければ、正本が有効なSkillはすべて未インストールとします。管理対象外の項目は、リンク先やディレクトリ内を調べず、別枠で名前のみ表示します。
 
 差異の明細は、**正本を基準にしたインストール先の状態**です。「追加」はインストール先にだけ存在、「削除」は正本にだけ存在、「変更」は内容またはファイル・ディレクトリ種別の相違を表します。相対パスを表示し、改行などを含む名前はエスケープします。空ディレクトリも比較します。本文は表示しないため、詳細は既存コマンドで確認します。
 
@@ -74,7 +87,7 @@ CODEX_HOME="/path/with spaces/codex" ./scripts/audit-local.sh
 
 判定は相対パス・種別とファイル内容のSHA-256に基づき、mtimeや権限だけの違いは差異にしません。`.DS_Store` は除外します。ただし、読取不能、通常ファイルでない `SKILL.md`、不正な配置、特殊ファイル、管理対象内のsymlink（壊れたリンクや `.DS_Store` というリンクも含む）はエラーです。カタログの不正・重複・未整列もエラーにします。YAML本文の妥当性は点検対象ではなく、正本の構造検証には `./scripts/validate.sh` を使います。
 
-`CODEX_HOME` 自体、`skills/`、管理対象Skillとその内部のsymlinkは拒否し、リンク先を内容比較しません。それより上位のパスは正規化して表示します。正本とインストール先が同じディレクトリや包含関係になる指定もエラーにし、同一実体を内容一致として扱いません。
+`CODEX_HOME`・`CLAUDE_CONFIG_DIR` が指すディレクトリ自体、`skills/`、管理対象Skillとその内部のsymlinkは拒否し、リンク先を内容比較しません。それより上位のパスは正規化して表示します。正本とインストール先が同じディレクトリや包含関係になる指定もエラーにし、同一実体を内容一致として扱いません。
 
 | 終了コード | 意味 |
 | --- | --- |
@@ -111,14 +124,15 @@ git diff --check
 
 `import-local.sh` は指定Skillのディレクトリ全体を置換します。ローカルにないファイルはリポジトリ側からも削除されるため、差分を必ず確認してください。対象に既存変更がある場合は、先にその内容を保存・整理し、取り込みで失わないことを確認します。
 
-取り込み元は `${CODEX_HOME:-$HOME/.codex}/skills` です。空白を含むパスにも対応します。
+取り込み元は `--target` で選んだインストール先です（既定は `${CODEX_HOME:-$HOME/.codex}/skills`）。空白を含むパスにも対応します。
 
 ```sh
 CODEX_HOME="/path/with spaces/codex" ./scripts/diff-local.sh notes-to-tasknotes
-CODEX_HOME="/path/with spaces/codex" ./scripts/import-local.sh notes-to-tasknotes
+./scripts/diff-local.sh --target claude notes-to-tasknotes
+./scripts/import-local.sh --target claude notes-to-tasknotes
 ```
 
-両コマンドは管理対象の名前を1件だけ受け付けます。未登録名、対象ディレクトリや `SKILL.md` の欠落、同一または包含関係にある取り込み元・先、Skill内のsymlinkはエラーにします。新規Skillの登録はこのコマンドでは行いません。
+両コマンドは、任意の `--target codex|claude` に続けて管理対象の名前を1件だけ受け付けます。未登録名、対象ディレクトリや `SKILL.md` の欠落、同一または包含関係にある取り込み元・先（インストール先のルートと正本の `skills/` の関係も含む）、Skill内のsymlinkはエラーにします。新規Skillの登録はこのコマンドでは行いません。
 
 取り込みでは、現在のリポジトリを検証後、一時コピーから `.DS_Store` を除去し、候補も共通validatorで検証してから置換します。コピー・候補検証に失敗した場合は元の対象を保持します。一致していれば置換しません。対象外のSkill・カタログ・インストール先は変更せず、stage・commit・push・PR作成も行いません。
 
