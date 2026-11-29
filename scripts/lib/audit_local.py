@@ -21,6 +21,12 @@ def directory(path):
         raise PermissionError(f"Unreadable directory: {quoted(path)}")
 
 
+def reject_broken_link(path):
+    # A dangling symlink is a configuration error, not a missing installation.
+    if os.path.lexists(path):
+        raise ValueError(f"Broken symlink in path: {quoted(path)}")
+
+
 def optional_directory(path):
     try:
         directory(path)
@@ -37,6 +43,7 @@ def optional_directory(path):
                     raise PermissionError(f"Unreadable ancestor: {quoted(ancestor)}")
                 return False
             except FileNotFoundError:
+                reject_broken_link(ancestor)
                 ancestor = ancestor.parent
 
 
@@ -50,6 +57,7 @@ def within(path, parent):
 
 def existing_ancestor(path):
     while not path.exists():
+        reject_broken_link(path)
         # Missing components cannot be resolved, so ".." could hide the real target.
         if path.name in ('.', '..'):
             raise ValueError(f"Missing path must not contain . or ..: {quoted(path)}")

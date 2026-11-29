@@ -8,7 +8,8 @@ unset CDPATH
 physical_dir() {
   local path
   path="$(cd -P -- "$1" && pwd -P)" || return 2
-  if [[ "$path" != /* || "$path" == *$'\n'* ]]; then
+  # Newlines are valid in directory names, so only require an absolute path.
+  if [[ "$path" != /* ]]; then
     echo "Could not resolve directory: $1" >&2
     return 2
   fi

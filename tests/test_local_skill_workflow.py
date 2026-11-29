@@ -510,6 +510,30 @@ class LocalSkillWorkflowTests(unittest.TestCase):
         self.assertIn('Missing path must not contain', result.stderr)
         self.assertNotIn('未インストール', result.stdout)
 
+    def test_home_with_newline_in_name_keeps_working(self):
+        for variable, target in (('CODEX_HOME', ()), ('CLAUDE_CONFIG_DIR', ('--target', 'claude'))):
+            home = self.root / f'new\nline {variable}'
+            shutil.copytree(self.repo / 'skills', home / 'skills')
+            env = dict(self.env, **{variable: str(home)})
+            self.run_command('diff-local.sh', *target, 'alpha', env=env)
+            self.run_command('audit-local.sh', *target, env=env)
+            (home / 'skills/alpha/extra.md').write_text(f'from {variable}\n')
+            self.run_command('import-local.sh', *target, 'alpha', env=env)
+            self.assertEqual((self.repo / 'skills/alpha/extra.md').read_text(), f'from {variable}\n')
+            shutil.rmtree(home / 'skills')
+            self.run_command('install.sh', *target, env=env)
+            self.assertTrue((home / 'skills/beta/SKILL.md').is_file())
+
+    def test_broken_symlink_in_home_is_a_configuration_error(self):
+        broken = self.root / 'broken'
+        broken.symlink_to(self.root / 'nowhere', target_is_directory=True)
+        for home in (broken / 'conf', broken):
+            self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', home, ('--target', 'claude'))
+            result = self.run_command('audit-local.sh', '--target', 'claude', expected=2,
+                                      env=dict(self.env, CLAUDE_CONFIG_DIR=str(home)))
+            self.assertIn('エラー:', result.stderr)
+            self.assertNotIn('未インストール', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
