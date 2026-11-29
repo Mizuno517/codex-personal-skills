@@ -61,7 +61,7 @@ CodexとClaude Codeの両方へ入れる場合は、2回実行します。
 ./scripts/audit-local.sh --target claude
 ```
 
-カタログの全Skillを両方へ入れます。Claude Code側だけを除外する仕組みは設けていません。唯一のCodex固有Skillである `hatch-pet` を [#73](https://github.com/Mizuno517/codex-personal-skills/issues/73) で管理対象から外すためです。#73の反映前に `--target claude` でインストールした場合は、`hatch-pet` もClaude Code側へコピーされます。`agents/openai.yaml` はCodex向けの表示用メタデータで、Claude Codeでは使われません。
+カタログの全Skillを両方へ入れます。Claude Code側だけを除外する仕組みは設けていません。Codex固有だった `hatch-pet` は [#73](https://github.com/Mizuno517/codex-personal-skills/issues/73) で管理対象から外したため、カタログにエージェント固有のSkillはありません。エージェント固有のSkillを管理する必要が出た場合は、除外の仕組みを改めて検討します。インストールは管理対象外のSkillを削除しないため、以前に入れたコピーはインストール先に残ります。全件点検では「管理対象外」として名前だけを表示します。`agents/openai.yaml` はCodex向けの表示用メタデータで、Claude Codeでは使われません。
 
 Claude Codeの公式資料では、個人用Skillの場所は `~/.claude/skills/<skill-name>/SKILL.md` です。`CLAUDE_CONFIG_DIR` は設定ディレクトリを変更する環境変数です。ただし、Skillの読み込み先も変わるとは明記されていません。`CLAUDE_CONFIG_DIR` を使う場合は、Claude Code側で `/skills` などを使ってSkillが読み込まれることを確認してください。
 
