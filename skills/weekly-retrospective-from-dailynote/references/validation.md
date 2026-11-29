@@ -8,6 +8,7 @@
 - 「週次の案だけ見せて」: このSkill、ファイルは変更しない。
 - 「この週次からTaskNotesを更新して」: `notes-to-tasknotes` の提案・承認手順。
 - 「今日のCodex作業をDailyNoteへ記録して」: `codex-worklog-to-dailynote`。
+- 「今日のClaude Code作業をDailyNoteへ記録して」: `claude-worklog-to-dailynote`。
 
 ## 架空Vaultでの実行
 
