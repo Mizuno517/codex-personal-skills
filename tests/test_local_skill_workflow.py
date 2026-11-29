@@ -457,8 +457,8 @@ class LocalSkillWorkflowTests(unittest.TestCase):
             self.run_command('install.sh', expected=1, env=dict(self.env, CODEX_HOME=str(home)))
         self.assertEqual(self.snapshot(), before)
 
-    def assert_all_commands_reject_home(self, variable, home, target=()):
-        env = dict(self.env, **{variable: str(home)})
+    def assert_all_commands_reject_home(self, variable, home, target=(), **extra):
+        env = dict(self.env, **{variable: str(home)}, **extra)
         before = self.snapshot(self.repo)
         self.run_command('install.sh', *target, expected=1, env=env)
         self.run_command('audit-local.sh', *target, expected=2, env=env)
@@ -488,6 +488,27 @@ class LocalSkillWorkflowTests(unittest.TestCase):
         nested = self.repo / 'skills/alpha'
         shutil.copytree(self.local / 'skills/beta', nested / 'skills/beta')
         self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', nested, ('--target', 'claude'))
+
+    def test_cdpath_does_not_hide_overlap(self):
+        # Commands run in self.root, so this relative path is found via CDPATH too.
+        relative = f'{self.repo.name}/skills/beta/custom'
+        self.assert_all_commands_reject_home(
+            'CLAUDE_CONFIG_DIR', relative, ('--target', 'claude'), CDPATH=str(self.root))
+        self.assertFalse((self.repo / 'skills/beta/custom').exists())
+        # A valid relative installation still works with CDPATH set.
+        env = dict(self.env, CLAUDE_CONFIG_DIR='claude config', CDPATH=str(self.root))
+        (self.root / 'claude config').mkdir()
+        self.run_command('install.sh', '--target', 'claude', env=env)
+        self.run_command('diff-local.sh', '--target', 'claude', 'alpha', env=env)
+        self.assertTrue((self.root / 'claude config/skills/beta/SKILL.md').is_file())
+
+    def test_missing_parent_before_dot_dot_is_an_error(self):
+        home = f'{self.root}/missing/../{self.repo.name}'
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', home, ('--target', 'claude'))
+        result = self.run_command('audit-local.sh', '--target', 'claude', expected=2,
+                                  env=dict(self.env, CLAUDE_CONFIG_DIR=home))
+        self.assertIn('Missing path must not contain', result.stderr)
+        self.assertNotIn('未インストール', result.stdout)
 
 
 if __name__ == '__main__':

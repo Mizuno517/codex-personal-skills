@@ -50,6 +50,9 @@ def within(path, parent):
 
 def existing_ancestor(path):
     while not path.exists():
+        # Missing components cannot be resolved, so ".." could hide the real target.
+        if path.name in ('.', '..'):
+            raise ValueError(f"Missing path must not contain . or ..: {quoted(path)}")
         path = path.parent
     return path.resolve(strict=True)
 

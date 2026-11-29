@@ -1,6 +1,20 @@
 #!/usr/bin/env bash
 # Shared checks for installation, single-skill comparison and import commands.
 
+# CDPATH makes cd print the directory it found, which would corrupt $(cd ...).
+unset CDPATH
+
+# Print the physical path of an existing directory, or fail.
+physical_dir() {
+  local path
+  path="$(cd -P -- "$1" && pwd -P)" || return 2
+  if [[ "$path" != /* || "$path" == *$'\n'* ]]; then
+    echo "Could not resolve directory: $1" >&2
+    return 2
+  fi
+  printf '%s\n' "$path"
+}
+
 # Print the installation skills directory for an agent target.
 target_skills_dir() {
   case "$1" in
@@ -31,14 +45,14 @@ existing_ancestor() {
     path="$(dirname "$path")"
   done
   # -P resolves ".." after symlinks the same way as rm and cp do.
-  (cd -P "$path" && pwd -P)
+  physical_dir "$path"
 }
 
 # Succeed when existing directory $1 is $2 or inside it. Compare device and
 # inode (-ef), not strings, so case-insensitive aliases are detected.
 directory_within() {
   local path
-  path="$(cd -P "$1" && pwd -P)" || return 2
+  path="$(physical_dir "$1")" || return 2
   while :; do
     [ "$path" -ef "$2" ] && return 0
     [ "$path" = "/" ] && return 1
@@ -46,16 +60,29 @@ directory_within() {
   done
 }
 
+# Exit 2 when existing directory $1 is $2 or inside it, or when either path
+# cannot be resolved. A resolution failure never counts as "no overlap".
+reject_within() {
+  local status=0
+  directory_within "$1" "$2" || status=$?
+  case "$status" in
+    1) return 0 ;;
+    0) echo "$3" >&2 ;;
+    *) echo "Could not check directory overlap: $1" >&2 ;;
+  esac
+  exit 2
+}
+
 # Fail when the installation root and repository skills root are the same
 # directory or one contains the other. A missing installation root cannot
 # contain the repository, so only its nearest existing ancestor is checked.
 reject_root_overlap() {
-  local repository="$1" installation="$2" anchor
+  local repository="$1" installation="$2" anchor message
+  message="Repository and installation skill directories must not overlap."
   anchor="$(existing_ancestor "$installation")" || exit 2
-  if directory_within "$anchor" "$repository" ||
-     { [ -d "$installation" ] && directory_within "$repository" "$installation"; }; then
-    echo "Repository and installation skill directories must not overlap." >&2
-    exit 2
+  reject_within "$anchor" "$repository" "$message"
+  if [ -d "$installation" ]; then
+    reject_within "$repository" "$installation" "$message"
   fi
 }
 
@@ -93,10 +120,8 @@ prepare_local_skill() {
       exit 2
     fi
   done
-  source_path="$(cd -P "$source_path" && pwd -P)"
-  target_path="$(cd -P "$target_path" && pwd -P)"
-  if directory_within "$source_path" "$target_path" || directory_within "$target_path" "$source_path"; then
-    echo "Local and repository skill directories must not overlap." >&2
-    exit 2
-  fi
+  source_path="$(physical_dir "$source_path")" || exit 2
+  target_path="$(physical_dir "$target_path")" || exit 2
+  reject_within "$source_path" "$target_path" "Local and repository skill directories must not overlap."
+  reject_within "$target_path" "$source_path" "Local and repository skill directories must not overlap."
 }
