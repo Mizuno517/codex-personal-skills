@@ -40,6 +40,20 @@ def optional_directory(path):
                 ancestor = ancestor.parent
 
 
+def within(path, parent):
+    # Compare device and inode, not strings, so case-insensitive aliases match.
+    for candidate in (path, *path.parents):
+        if candidate.exists() and os.path.samefile(candidate, parent):
+            return True
+    return False
+
+
+def existing_ancestor(path):
+    while not path.exists():
+        path = path.parent
+    return path.resolve(strict=True)
+
+
 def inventory(root):
     directory(root)
     result = {}
@@ -119,10 +133,9 @@ def audit():
         print(f"比較先（実体パス）: {quoted(target.resolve())}")
         optional_directory(home)
         target_exists = optional_directory(target)
-        resolved_source, resolved_target = source.resolve(), target.resolve()
-        if (resolved_source == resolved_target
-                or resolved_source in resolved_target.parents
-                or resolved_target in resolved_source.parents):
+        # A missing target cannot contain the source; check its nearest ancestor.
+        if (within(existing_ancestor(target), source)
+                or (target_exists and within(source.resolve(), target))):
             raise ValueError('Repository and installation directories must not overlap')
         # List unmanaged entries only; never inspect their contents or follow links.
         unmanaged = sorted(p.name for p in target.iterdir()

@@ -457,6 +457,38 @@ class LocalSkillWorkflowTests(unittest.TestCase):
             self.run_command('install.sh', expected=1, env=dict(self.env, CODEX_HOME=str(home)))
         self.assertEqual(self.snapshot(), before)
 
+    def assert_all_commands_reject_home(self, variable, home, target=()):
+        env = dict(self.env, **{variable: str(home)})
+        before = self.snapshot(self.repo)
+        self.run_command('install.sh', *target, expected=1, env=env)
+        self.run_command('audit-local.sh', *target, expected=2, env=env)
+        for script in ('diff-local.sh', 'import-local.sh'):
+            for name in ('alpha', 'beta'):
+                self.run_command(script, *target, name, expected=2, env=env)
+        self.assertEqual(self.snapshot(self.repo), before)
+
+    def test_case_insensitive_alias_of_repository_is_rejected(self):
+        alias = self.repo.with_name(self.repo.name.swapcase())
+        if not alias.exists():
+            self.skipTest('Filesystem is case-sensitive')
+        self.assert_all_commands_reject_home('CODEX_HOME', alias)
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', alias, ('--target', 'claude'))
+
+    def test_parent_of_symlink_is_resolved_physically(self):
+        # Logically "a/link/.." is "a", but the kernel resolves it to the
+        # parent of "b", so the path really points at the repository.
+        (self.root / 'b').mkdir()
+        (self.root / 'a').mkdir()
+        (self.root / 'a/link').symlink_to(self.root / 'b', target_is_directory=True)
+        shutil.copytree(self.repo / 'skills', self.root / 'a' / self.repo.name / 'skills')
+        home = f'{self.root}/a/link/../{self.repo.name}'
+        self.assert_all_commands_reject_home('CODEX_HOME', home)
+
+    def test_installation_root_nested_in_repository_skill_is_rejected(self):
+        nested = self.repo / 'skills/alpha'
+        shutil.copytree(self.local / 'skills/beta', nested / 'skills/beta')
+        self.assert_all_commands_reject_home('CLAUDE_CONFIG_DIR', nested, ('--target', 'claude'))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

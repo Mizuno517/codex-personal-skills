@@ -13,9 +13,9 @@ target_skills_dir() {
   esac
 }
 
-# Print a physical path, resolving the nearest existing ancestor of a missing path.
-physical_path() {
-  local path="$1" suffix="" base
+# Print the physical path of the nearest existing directory at or above a path.
+existing_ancestor() {
+  local path="$1"
   while [ ! -d "$path" ]; do
     if [ -e "$path" ] || [ -L "$path" ]; then
       echo "Expected a directory or a missing path: $path" >&2
@@ -28,22 +28,35 @@ physical_path() {
         return 2
         ;;
     esac
-    suffix="/$(basename "$path")$suffix"
     path="$(dirname "$path")"
   done
-  base="$(cd "$path" && pwd -P)" || return 2
-  [ "$base" = "/" ] && base=""
-  printf '%s%s\n' "$base" "$suffix"
+  # -P resolves ".." after symlinks the same way as rm and cp do.
+  (cd -P "$path" && pwd -P)
 }
 
-# Fail when either physical directory equals or contains the other.
-reject_overlap() {
-  case "$1/" in
-    "$2/"*) echo "$3" >&2; exit 2 ;;
-  esac
-  case "$2/" in
-    "$1/"*) echo "$3" >&2; exit 2 ;;
-  esac
+# Succeed when existing directory $1 is $2 or inside it. Compare device and
+# inode (-ef), not strings, so case-insensitive aliases are detected.
+directory_within() {
+  local path
+  path="$(cd -P "$1" && pwd -P)" || return 2
+  while :; do
+    [ "$path" -ef "$2" ] && return 0
+    [ "$path" = "/" ] && return 1
+    path="$(dirname "$path")"
+  done
+}
+
+# Fail when the installation root and repository skills root are the same
+# directory or one contains the other. A missing installation root cannot
+# contain the repository, so only its nearest existing ancestor is checked.
+reject_root_overlap() {
+  local repository="$1" installation="$2" anchor
+  anchor="$(existing_ancestor "$installation")" || exit 2
+  if directory_within "$anchor" "$repository" ||
+     { [ -d "$installation" ] && directory_within "$repository" "$installation"; }; then
+    echo "Repository and installation skill directories must not overlap." >&2
+    exit 2
+  fi
 }
 
 prepare_local_skill() {
@@ -59,6 +72,8 @@ prepare_local_skill() {
   skill_name="$1"
   repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
   skills_dir="$(target_skills_dir "$target")" || exit 2
+  # Check the roots before adding the skill name; nested roots can hide overlap.
+  reject_root_overlap "$repo_root/skills" "$skills_dir"
   if ! [ -f "$repo_root/managed-skills.txt" ] ||
      ! sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$repo_root/managed-skills.txt" | LC_ALL=C grep -Fx -- "$skill_name" >/dev/null; then
     echo "Not a managed skill: $skill_name" >&2
@@ -78,7 +93,10 @@ prepare_local_skill() {
       exit 2
     fi
   done
-  source_path="$(cd "$source_path" && pwd -P)"
-  target_path="$(cd "$target_path" && pwd -P)"
-  reject_overlap "$source_path" "$target_path" "Local and repository skill directories must not overlap."
+  source_path="$(cd -P "$source_path" && pwd -P)"
+  target_path="$(cd -P "$target_path" && pwd -P)"
+  if directory_within "$source_path" "$target_path" || directory_within "$target_path" "$source_path"; then
+    echo "Local and repository skill directories must not overlap." >&2
+    exit 2
+  fi
 }

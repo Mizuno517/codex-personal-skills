@@ -15,9 +15,7 @@ fi
 skills_dir="$(target_skills_dir "$target")" || exit 1
 
 # Check before validation and mkdir so a bad target never touches the repository.
-source_root="$(physical_path "$repo_root/skills")" || exit 1
-install_root="$(physical_path "$skills_dir")" || exit 1
-( reject_overlap "$source_root" "$install_root" "Repository and installation skill directories must not overlap." ) || exit 1
+( reject_root_overlap "$repo_root/skills" "$skills_dir" ) || exit 1
 
 "$repo_root/scripts/validate.sh"
 
