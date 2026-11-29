@@ -21,6 +21,12 @@ def directory(path):
         raise PermissionError(f"Unreadable directory: {quoted(path)}")
 
 
+def reject_broken_link(path):
+    # A dangling symlink is a configuration error, not a missing installation.
+    if os.path.lexists(path):
+        raise ValueError(f"Broken symlink in path: {quoted(path)}")
+
+
 def optional_directory(path):
     try:
         directory(path)
@@ -37,7 +43,26 @@ def optional_directory(path):
                     raise PermissionError(f"Unreadable ancestor: {quoted(ancestor)}")
                 return False
             except FileNotFoundError:
+                reject_broken_link(ancestor)
                 ancestor = ancestor.parent
+
+
+def within(path, parent):
+    # Compare device and inode, not strings, so case-insensitive aliases match.
+    for candidate in (path, *path.parents):
+        if candidate.exists() and os.path.samefile(candidate, parent):
+            return True
+    return False
+
+
+def existing_ancestor(path):
+    while not path.exists():
+        reject_broken_link(path)
+        # Missing components cannot be resolved, so ".." could hide the real target.
+        if path.name in ('.', '..'):
+            raise ValueError(f"Missing path must not contain . or ..: {quoted(path)}")
+        path = path.parent
+    return path.resolve(strict=True)
 
 
 def inventory(root, *, check_executable=False, require_skill=True):
@@ -95,12 +120,29 @@ def catalog(path):
     return names
 
 
+# Each target maps to the environment variable and default of its home directory.
+TARGETS = {
+    'codex': ('CODEX_HOME', '.codex'),
+    'claude': ('CLAUDE_CONFIG_DIR', '.claude'),
+}
+
+
+def parse_target(args):
+    if not args:
+        return 'codex'
+    if len(args) == 2 and args[0] == '--target' and args[1] in TARGETS:
+        return args[1]
+    return None
+
+
 def audit():
-    if len(sys.argv) != 1:
-        print('Usage: audit-local.sh', file=sys.stderr)
+    target_name = parse_target(sys.argv[1:])
+    if target_name is None:
+        print('Usage: audit-local.sh [--target codex|claude]', file=sys.stderr)
         return 2
+    variable, default = TARGETS[target_name]
     repo = Path(__file__).resolve().parents[2]
-    home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').absolute()
+    home = Path(os.environ.get(variable) or Path.home() / default).absolute()
     source = repo / 'skills'
     target = home / 'skills'
     print(f"比較元（正本）: {quoted(source)}")
@@ -110,14 +152,13 @@ def audit():
         directory(source)
         # A missing installation root means all valid source skills are absent.
         if home.is_symlink() or target.is_symlink():
-            raise ValueError('CODEX_HOME and skills must not be symlinks')
+            raise ValueError(f'{variable} and skills must not be symlinks')
         print(f"比較先（実体パス）: {quoted(target.resolve())}")
         optional_directory(home)
         target_exists = optional_directory(target)
-        resolved_source, resolved_target = source.resolve(), target.resolve()
-        if (resolved_source == resolved_target
-                or resolved_source in resolved_target.parents
-                or resolved_target in resolved_source.parents):
+        # A missing target cannot contain the source; check its nearest ancestor.
+        if (within(existing_ancestor(target), source)
+                or (target_exists and within(source.resolve(), target))):
             raise ValueError('Repository and installation directories must not overlap')
         # List unmanaged entries only; never inspect their contents or follow links.
         unmanaged = sorted(p.name for p in target.iterdir()

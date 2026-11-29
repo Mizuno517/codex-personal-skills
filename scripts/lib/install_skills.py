@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Plan and install managed skills using a recoverable replacement per skill."""
-import argparse
 from difflib import unified_diff
 import os
 from pathlib import Path
@@ -9,23 +8,48 @@ import signal
 import subprocess
 import sys
 
-from audit_local import catalog, differences, directory, inventory, optional_directory, quoted
+from audit_local import (TARGETS, catalog, differences, directory, existing_ancestor,
+                         inventory, optional_directory, quoted, within)
 
 
 TRANSACTION = '.codex-skills-install'
+USAGE = 'Usage: install.sh [--target codex|claude] [--dry-run] [managed-skill-name]'
 
 
-def destination(repo):
-    home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').absolute()
+class UsageError(ValueError):
+    pass
+
+
+def parse_args(args):
+    # Parse by hand: argparse accepts "--target=claude" and abbreviations, and
+    # exits with status 2, while install.sh reports every error with status 1.
+    target, dry_run, skill = None, False, None
+    rest = list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg == '--target' and target is None and rest and rest[0] in TARGETS:
+            target = rest.pop(0)
+        elif arg == '--dry-run' and not dry_run:
+            dry_run = True
+        elif arg.startswith('-') or skill is not None:
+            raise UsageError(USAGE)
+        else:
+            skill = arg
+    return target or 'codex', dry_run, skill
+
+
+def destination(repo, target_name):
+    variable, default = TARGETS[target_name]
+    home = Path(os.environ.get(variable) or Path.home() / default).absolute()
     target = home / 'skills'
     optional_directory(home)
-    optional_directory(target)
-    resolved = target.resolve()
-    inside_repo = any(path.exists() and path.samefile(repo)
-                      for path in (resolved, *resolved.parents))
-    contains_repo = resolved.exists() and any(resolved.samefile(parent) for parent in repo.parents)
-    if inside_repo or contains_repo:
+    target_exists = optional_directory(target)
+    # Check before resolving: a missing component followed by ".." could hide
+    # the real target, and a missing root can only overlap through its ancestor.
+    if (within(existing_ancestor(target), repo)
+            or (target_exists and within(repo, target.resolve()))):
         raise ValueError('Repository and installation directories must not overlap')
+    resolved = target.resolve()
     if any(part.casefold() == '.system' for part in resolved.parts):
         raise ValueError('Cannot install inside a .system directory')
     return resolved
@@ -109,15 +133,16 @@ def stop_on_signal(signum, _frame):
 
 
 def run(args):
+    target_name, dry_run, skill = parse_args(args)
     repo = Path(__file__).resolve().parents[2]
     source = repo / 'skills'
     directory(source)
     names = catalog(repo / 'managed-skills.txt')
-    if args.skill is not None:
-        if args.skill not in names:
-            raise ValueError(f'Not a managed skill: {quoted(args.skill)}')
-        names = [args.skill]
-    target = destination(repo)
+    if skill is not None:
+        if skill not in names:
+            raise ValueError(f'Not a managed skill: {quoted(skill)}')
+        names = [skill]
+    target = destination(repo, target_name)
     transaction = target / TRANSACTION
     if os.path.lexists(transaction):
         raise ValueError(f'Installation active or recovery required: {quoted(transaction)}')
@@ -126,13 +151,13 @@ def run(args):
     for name in names:
         after = snapshot(source / name, source=True)
         before = snapshot(target / name)
-        show_plan(source / name, target / name, before, after, args.dry_run)
+        show_plan(source / name, target / name, before, after, dry_run)
         plans[name] = (before, after)
-    if args.dry_run:
+    if dry_run:
         return 0
 
     sys.stdout.flush()
-    # Validate the repository before writing to CODEX_HOME. Candidate inventory
+    # Validate the repository before writing to the target. Candidate inventory
     # must match the exact source snapshot taken before validation.
     if subprocess.run([repo / 'scripts/validate.sh']).returncode:
         return 1
@@ -178,13 +203,13 @@ def run(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='install.sh')
-    parser.add_argument('--dry-run', action='store_true')
-    parser.add_argument('skill', nargs='?')
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, stop_on_signal)
     try:
-        return run(parser.parse_args())
+        return run(sys.argv[1:])
+    except UsageError as error:
+        print(error, file=sys.stderr)
+        return 1
     except (OSError, ValueError, RuntimeError, KeyboardInterrupt) as error:
         print(f'エラー: {error}', file=sys.stderr)
         return 1
