@@ -66,6 +66,6 @@ description: 週次振り返り、読書ノート、打ち合わせメモ、プ�
 
 ## 他Skillとの分担と変更時の検証
 
-`weekly-retrospective-from-dailynote` は振り返りと次の行動の整理、`codex-worklog-to-dailynote` は実施したCodex作業、`claude-worklog-to-dailynote` は実施したClaude Code作業の記録を担当する。このSkillは、その後の行動の判定・具体化・TaskNotesへの起票を担当する。これらを自動実行して別のノートを更新しない。
+`weekly-retrospective-from-dailynote` は振り返りと次の行動の整理、および週次ノートの「見直したいタスク」に書かれた判断に基づく既存TaskNoteのプロパティ変更（承認後）、`codex-worklog-to-dailynote` は実施したCodex作業、`claude-worklog-to-dailynote` は実施したClaude Code作業の記録を担当する。このSkillは、その後の行動の判定・具体化・TaskNotesへの起票を担当する。これらを自動実行して別のノートを更新しない。
 
 Skill変更時は [references/validation.md](references/validation.md) の依頼例で発動・非発動を確認し、実Vaultに近い架空ケースを一時ディレクトリで実行して、判断・認可境界・保存差分・再実行を確認する。実Vaultや個人・業務情報を検証素材に使わない。文面の静的確認、模擬実行、実アプリ検証の結果を区別する。
