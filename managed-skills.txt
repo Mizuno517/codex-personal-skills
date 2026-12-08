@@ -1,6 +1,7 @@
 # One custom skill name per line. Keep this file sorted.
 claude-worklog-to-dailynote
 codex-worklog-to-dailynote
+coordinate-vault-tasks
 create-csa-mistake-notes
 kindle-highlight-extract
 knowledgebase-capture
